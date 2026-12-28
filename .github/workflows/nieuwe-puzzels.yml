@@ -1,0 +1,23 @@
+name: Nieuwe puzzels zoeken
+on:
+  schedule:
+    - cron: "23 6 1 * *" # één keer per maand, op de eerste
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: nieuwe-puzzels
+jobs:
+  zoek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 zoek-nieuw.py
+      - name: Lijst opslaan
+        run: |
+          git add nieuw.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Puzzellijst gecontroleerd"
+          git push
