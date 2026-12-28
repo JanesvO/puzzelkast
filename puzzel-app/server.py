@@ -100,6 +100,8 @@ def start_db():
         db.execute("CREATE TABLE IF NOT EXISTS wijzigingen (nr TEXT PRIMARY KEY, id TEXT NOT NULL, verschil INTEGER NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS codes (ean TEXT PRIMARY KEY, id TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS eigen (id TEXT PRIMARY KEY, titel TEXT NOT NULL, stuks TEXT, nr TEXT, jaar TEXT, delen TEXT NOT NULL)")
+        # Nieuwe puzzels uit de maandelijkse lijst: status 1 = toegevoegd, 0 = overgeslagen.
+        db.execute("CREATE TABLE IF NOT EXISTS extra (id TEXT PRIMARY KEY, puzzel TEXT NOT NULL, status INTEGER NOT NULL)")
         if "t" not in [r["name"] for r in db.execute("PRAGMA table_info(codes)")]:
             db.execute("ALTER TABLE codes ADD COLUMN t INTEGER NOT NULL DEFAULT 0")
         if db.execute("SELECT 1 FROM sqlite_master WHERE name='bezit'").fetchone():
@@ -122,11 +124,14 @@ def stand(db):
              delen=[dict(titel=t, stuks=r["stuks"]) for t in json.loads(r["delen"])], eigen=True)
         for r in db.execute("SELECT * FROM eigen") if r["id"] in bezit
     ]
-    bekend = CATALOGUS_IDS | {p["id"] for p in eigen}
+    extra = [dict(json.loads(r["puzzel"]), extra=True) for r in db.execute("SELECT * FROM extra WHERE status=1") if r["id"] not in CATALOGUS_IDS]
+    bekend = CATALOGUS_IDS | {p["id"] for p in eigen + extra}
     return dict(
         bezit={i: n for i, n in bezit.items() if i in bekend},
         codes={r["ean"]: r["id"] for r in db.execute("SELECT * FROM codes") if r["id"] in bekend},
         eigen=eigen,
+        extra=extra,
+        overgeslagen=[r["id"] for r in db.execute("SELECT id FROM extra WHERE status=0")],
     )
 
 
@@ -137,7 +142,46 @@ def tel(db, pid, verschil):
         db.execute("INSERT INTO wijzigingen VALUES (?,?,?)", (uuid.uuid4().hex, pid, nieuw - nu))
 
 
+def schoon(p):
+    """Neemt van een nieuwe puzzel alleen de bekende velden over."""
+    if not isinstance(p, dict):
+        raise Fout("Ongeldige gegevens.")
+    t = lambda d, k, n=200: str(d.get(k) or "").strip()[:n]
+    pid, delen, eans = t(p, "id", 40), p.get("delen") or [], p.get("eans") or []
+    if not re.fullmatch(r"j\d{5,12}", pid) or not t(p, "nl") or not isinstance(delen, list) or not isinstance(eans, list) \
+            or any(not isinstance(x, dict) for x in delen) or any(not isinstance(e, list) or not e for e in eans):
+        raise Fout("Ongeldige gegevens.")
+    adres = lambda k, begin: t(p, k, 500) if t(p, k, 500).startswith(begin) else None
+    return dict(id=pid, nl=t(p, "nl"), en="", jaar=t(p, "jaar", 4), tekenaar="", stuks=t(p, "stuks", 60), nrs=[pid[1:]],
+                eans=[[str(e[0]), "jumbo"] for e in eans[:3] if geldige_ean(str(e[0]))],
+                img=adres("img", "https://cdn.shopify.com/"), link=adres("link", "https://jumboplay.com/"),
+                delen=[dict(titel=t(x, "titel"), stuks=t(x, "stuks", 60)) for x in delen[:12]])
+
+
+def zet_extra(db, p, status):
+    """Toevoegen gaat altijd boven overslaan, ook als pc en telefoon iets anders kozen."""
+    p = schoon(p)
+    db.execute("INSERT INTO extra VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET puzzel=excluded.puzzel, status=1 WHERE excluded.status > status",
+               (p["id"], json.dumps(p, ensure_ascii=False), 1 if status else 0))
+    return p["id"]
+
+
+def voeg_eigen_samen(db, eigen, pid):
+    """Zet het bezit van een zelf toegevoegde puzzel over. De vaste nummers voorkomen dubbel tellen als pc en telefoon dit allebei doen."""
+    n = som(db, eigen)
+    if n > 0 and re.fullmatch(r"e[0-9a-f]{12}", eigen):
+        basis = (eigen[1:] + pid[1:]).ljust(31, "0")
+        db.execute("INSERT OR IGNORE INTO wijzigingen VALUES (?,?,?)", (basis + "1", pid, n))
+        db.execute("INSERT OR IGNORE INTO wijzigingen VALUES (?,?,?)", (basis + "2", eigen, -n))
+        db.execute("UPDATE codes SET id=?, t=? WHERE id=?", (pid, int(time.time() * 1000), eigen))
+
+
 def wijzig(db, pad, d):
+    if pad == "/api/nieuw":
+        pid = zet_extra(db, d.get("puzzel"), d.get("toevoegen") is True)
+        if d.get("toevoegen") is True and d.get("eigen"):
+            voeg_eigen_samen(db, str(d["eigen"]), pid)
+        return pid
     if pad == "/api/eigen":
         titel = str(d.get("titel", "")).strip()[:200]
         if not titel:
@@ -149,7 +193,7 @@ def wijzig(db, pad, d):
         tel(db, pid, 1)
     else:
         pid = str(d.get("id", ""))
-        if pid not in CATALOGUS_IDS and not db.execute("SELECT 1 FROM eigen WHERE id=?", (pid,)).fetchone():
+        if pid not in CATALOGUS_IDS and not db.execute("SELECT 1 FROM eigen WHERE id=? UNION SELECT 1 FROM extra WHERE id=? AND status=1", (pid, pid)).fetchone():
             raise Fout("Deze puzzel bestaat niet.")
     if pad == "/api/aantal":
         if d.get("verschil") not in (1, -1):
@@ -167,13 +211,13 @@ def alles(db):
     return {t: [list(r) for r in db.execute(f"SELECT {velden} FROM {t}")] for t, velden in TABELLEN.items()}
 
 
-TABELLEN = dict(wijzigingen="nr, id, verschil", codes="ean, id, t", eigen="id, titel, stuks, nr, jaar, delen")
+TABELLEN = dict(wijzigingen="nr, id, verschil", codes="ean, id, t", eigen="id, titel, stuks, nr, jaar, delen", extra="id, puzzel, status")
 
 
 def voeg_samen(db, d):
     """Neemt over wat deze pc nog niet kende. Bij barcodes wint de laatste koppeling."""
     def rijen(naam, soorten):
-        lijst = d.get(naam)
+        lijst = d.get(naam, [] if naam == "extra" else None)  # de app van voor versie 1.3 kent 'extra' niet
         if not isinstance(lijst, list) or len(lijst) > 100000:
             raise Fout("Ongeldige gegevens.")
         for r in lijst:
@@ -191,6 +235,8 @@ def voeg_samen(db, d):
         if not re.fullmatch(r"e[0-9a-f]{12}", r[0]) or not isinstance(delen, list) or any(not isinstance(x, str) for x in delen):
             raise Fout("Ongeldige gegevens.")
         db.execute("INSERT OR IGNORE INTO eigen VALUES (?,?,?,?,?,?)", r)
+    for _, puzzel, status in rijen("extra", (str, str, int)):
+        zet_extra(db, json.loads(puzzel), status)
     for ean, pid, t in rijen("codes", (str, str, int)):
         if not geldige_ean(ean) or not re.fullmatch(r"\w{1,40}", pid) or not 0 <= t < 10**14:
             raise Fout("Ongeldige gegevens.")
@@ -204,7 +250,7 @@ def als_csv(db):
     w = csv.writer(uit, delimiter=";")
     w.writerow(["Titel", "Stukjes", "Jaar", "Doosnummer", "Inhoud combidoos", "Aantal dozen"])
     veilig = lambda t: "'" + t if t[:1] in "=+-@" and t else t
-    for p in sorted(CATALOGUS["puzzels"] + s["eigen"], key=lambda p: p["nl"].lower()):
+    for p in sorted(CATALOGUS["puzzels"] + s["extra"] + s["eigen"], key=lambda p: p["nl"].lower()):
         n = s["bezit"].get(p["id"])
         if n:
             w.writerow([veilig(p["nl"]), p["stuks"], p["jaar"], ", ".join(p["nrs"]), veilig(" | ".join(x["titel"] for x in p["delen"])), n])
@@ -306,7 +352,7 @@ class Verzoek(BaseHTTPRequestHandler):
         if self.path in ("/api/telefoon", "/api/afsluiten") and PROGRAMMA and self.client_address[0] == "127.0.0.1":
             self.json(200, dict(ok=True))
             return threading.Timer(0.3, stop, (self.path == "/api/telefoon",)).start()
-        if self.path not in ("/api/aantal", "/api/koppel", "/api/eigen", "/api/bijwerken"):
+        if self.path not in ("/api/aantal", "/api/koppel", "/api/eigen", "/api/nieuw", "/api/bijwerken"):
             return self.json(404, dict(fout="Niet gevonden"))
         try:
             lengte = int(self.headers.get("Content-Length") or 0)

@@ -16,7 +16,7 @@ from ctypes import wintypes
 from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
-VERSIE = "1.3"
+VERSIE = "1.4"
 
 
 def optie(naam, standaard):

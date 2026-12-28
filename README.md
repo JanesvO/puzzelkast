@@ -19,6 +19,10 @@ Wil je uitwisselen met de pc, open daar dan het menu rechtsboven, klik op **Tele
 
 Alles blijft op je eigen apparaten, er is geen account of cloud. Voor de foto's is internet nodig.
 
+## Nieuwe puzzels
+
+GitHub zoekt één keer per maand in de productlijst van Jumbo naar nieuwe puzzels (`zoek-nieuw.py`) en zet ze in `nieuw.json`. De app haalt dat bestand op en meldt boven de lijst dat er nieuwe puzzels zijn. Per puzzel kies je **Toevoegen** of **Overslaan**. Er gaat niets over je verzameling naar internet.
+
 ## Zelf bouwen
 
 - Pc-app: `python puzzel-app/server.py` (Python 3, geen extra pakketten).

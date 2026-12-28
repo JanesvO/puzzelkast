@@ -21,10 +21,14 @@ De app werkt daarna ook zonder pc. Hij wisselt vanzelf uit als Puzzelkast op de 
 Verandert het adres van je pc, vul dan het nieuwe adres in bij "Bijwerken met pc".
 Verwijder je de app, dan verdwijnt de verzameling op je telefoon. Werk dus eerst bij met de pc.
 
+NIEUWE PUZZELS
+Een keer per maand wordt er bij Jumbo naar nieuwe puzzels gezocht. Zijn die er, dan zie je boven de lijst een melding. Klik daar op "Bekijken".
+Kies per puzzel "Toevoegen" of "Overslaan". Hiervoor is internet nodig; er gaat niets over je verzameling naar internet.
+
 JE VERZAMELING
 Die staat op de pc in de map %LOCALAPPDATA%\Puzzelkast (plak dat in de adresbalk van Verkenner), in mijn-puzzels.db.
 Bij de eerste start van de dag komt er een kopie in de map backup.
 Naar een andere pc: sluit Puzzelkast, kopieer dat bestand mee en kies bij het installeren voor overnemen.
 
 Bronnen van de puzzellijst: puzzel-1000-stukjes.nl en jumboplay.com (28 december 2026).
-Voor de afbeeldingen is internet nodig, voor de rest niet.
+Voor de afbeeldingen en nieuwe puzzels is internet nodig, voor de rest niet.

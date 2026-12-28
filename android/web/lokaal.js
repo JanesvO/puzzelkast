@@ -1,7 +1,7 @@
 // Vervangt in de Android-app de pc-server: alles staat op de telefoon en wordt met de pc uitgewisseld als die bereikbaar is.
 (() => {
   const app = window.PuzzelApp, echt = window.fetch.bind(window);
-  let data = { wijzigingen: [], codes: [], eigen: [], pc: {} }, catIds = null, catalogus = null, timer = 0, bezig = false;
+  let data = { wijzigingen: [], codes: [], eigen: [], extra: [], pc: {} }, catIds = null, catalogus = null, timer = 0, bezig = false;
   const ruw = app.laad();
   if (ruw) data = { ...data, ...JSON.parse(ruw) };
   const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -12,15 +12,42 @@
     const s = sommen(), eigen = data.eigen.filter(e => s[e[0]] > 0).map(([id, titel, stuks, nr, jaar, delen]) => ({
       id, nl: titel, en: '', jaar, tekenaar: '', stuks, nrs: nr ? [nr] : [], eans: [], img: null, link: null,
       delen: JSON.parse(delen).map(t => ({ titel: t, stuks })), eigen: true }));
-    const bekend = id => catIds.has(id) || eigen.some(e => e.id === id);
+    const extra = data.extra.filter(r => r[2] === 1 && !catIds.has(r[0])).map(r => ({ ...JSON.parse(r[1]), extra: true }));
+    const bekend = id => catIds.has(id) || eigen.some(e => e.id === id) || extra.some(e => e.id === id);
     return { bezit: Object.fromEntries(Object.entries(s).filter(([id, n]) => n > 0 && bekend(id))),
-      codes: Object.fromEntries(data.codes.filter(c => bekend(c[1])).map(c => [c[0], c[1]])), eigen };
+      codes: Object.fromEntries(data.codes.filter(c => bekend(c[1])).map(c => [c[0], c[1]])), eigen, extra, overgeslagen: data.extra.filter(r => r[2] === 0).map(r => r[0]) };
   }
   function tel(id, verschil) {
     const nu = sommen()[id] || 0, nieuw = Math.max(0, Math.max(0, nu) + verschil);
     if (nieuw !== nu) data.wijzigingen.push([hex(16), id, nieuw - nu]);
   }
+  // Zelfde regels als schoon, zet_extra en voeg_eigen_samen op de pc.
+  function schoon(p) {
+    const t = (o, k, n = 200) => String(o[k] || '').trim().slice(0, n), id = t(p, 'id', 40), adres = (k, b) => t(p, k, 500).startsWith(b) ? t(p, k, 500) : null;
+    if (!/^j\d{5,12}$/.test(id) || !t(p, 'nl')) throw new Error('Ongeldige gegevens.');
+    return { id, nl: t(p, 'nl'), en: '', jaar: t(p, 'jaar', 4), tekenaar: '', stuks: t(p, 'stuks', 60), nrs: [id.slice(1)],
+      eans: (p.eans || []).slice(0, 3).filter(e => Scanner.geldig(String(e[0]))).map(e => [String(e[0]), 'jumbo']),
+      img: adres('img', 'https://cdn.shopify.com/'), link: adres('link', 'https://jumboplay.com/'),
+      delen: (p.delen || []).slice(0, 12).map(x => ({ titel: t(x, 'titel'), stuks: t(x, 'stuks', 60) })) };
+  }
+  function zetExtra(p, status) {
+    p = schoon(p); const oud = data.extra.find(r => r[0] === p.id);
+    if (!oud) data.extra.push([p.id, JSON.stringify(p), status ? 1 : 0]);
+    else if (status && !oud[2]) { oud[1] = JSON.stringify(p); oud[2] = 1; }
+    return p.id;
+  }
+  function voegEigenSamen(eigen, id) {
+    const n = sommen()[eigen] || 0, basis = (eigen.slice(1) + id.slice(1)).padEnd(31, '0');
+    if (n <= 0 || !/^e[0-9a-f]{12}$/.test(eigen) || data.wijzigingen.some(w => w[0] === basis + '1')) return;
+    data.wijzigingen.push([basis + '1', id, n], [basis + '2', eigen, -n]);
+    data.codes = data.codes.map(c => c[1] === eigen ? [c[0], id, Date.now()] : c);
+  }
   function wijzig(pad, d) {
+    if (pad === '/api/nieuw') {
+      const nieuw = zetExtra(d.puzzel, d.toevoegen === true);
+      if (d.toevoegen === true && d.eigen) voegEigenSamen(String(d.eigen), nieuw);
+      return nieuw;
+    }
     let id = String(d.id || '');
     const ean = String(d.ean || '').trim();
     if (ean && !Scanner.geldig(ean)) throw new Error('Deze barcode klopt niet.');
@@ -31,7 +58,7 @@
       const delen = String(d.delen || '').split(/\r?\n/).map(t => t.trim().slice(0, 200)).filter(Boolean).slice(0, 12);
       data.eigen.push([id, titel, v('stuks', 60), v('nr', 60), v('jaar', 60), JSON.stringify(delen)]);
       tel(id, 1);
-    } else if (!catIds.has(id) && !data.eigen.some(e => e[0] === id)) throw new Error('Deze puzzel bestaat niet.');
+    } else if (!catIds.has(id) && !data.eigen.some(e => e[0] === id) && !data.extra.some(r => r[0] === id && r[2] === 1)) throw new Error('Deze puzzel bestaat niet.');
     if (pad === '/api/aantal') tel(id, d.verschil === 1 ? 1 : -1);
     if (ean) data.codes = [...data.codes.filter(c => c[0] !== ean), [ean, id, Date.now()]];
     return id;
@@ -42,6 +69,7 @@
       const heb = new Set(data[t].map(r => r[0]));
       data[t].push(...d[t].filter(r => !heb.has(r[0])));
     }
+    for (const r of d.extra || []) zetExtra(JSON.parse(r[1]), r[2]); // een pc van voor versie 1.3 stuurt dit niet mee
     const c = new Map(data.codes.map(r => [r[0], r]));
     for (const r of d.codes) { const o = c.get(r[0]); if (!o || r[2] > o[2] || (r[2] === o[2] && r[1] > o[1])) c.set(r[0], r); }
     data.codes = [...c.values()];
@@ -81,7 +109,7 @@
         data.pc.bewijs = r.tekst; bewaar();
       }
       if (!data.pc.bewijs) return zeg('Vul de code in die op de pc staat bij Telefoon koppelen.');
-      const r = await vraag('bijwerken', JSON.stringify({ wijzigingen: data.wijzigingen, codes: data.codes, eigen: data.eigen }));
+      const r = await vraag('bijwerken', JSON.stringify({ wijzigingen: data.wijzigingen, codes: data.codes, eigen: data.eigen, extra: data.extra }));
       if (r.status === 403) return zeg('De pc herkent deze telefoon niet meer. Vul de code opnieuw in.');
       if (r.status !== 200) return zeg(r.tekst || 'De pc is niet bereikbaar. Je wijzigingen blijven op je telefoon staan en gaan later mee.');
       voegSamen(JSON.parse(r.tekst)); data.pc.laatst = Date.now(); bewaar();
@@ -113,7 +141,7 @@
     };
     document.querySelector('#export').onclick = () => {
       const s = stand(), v = t => '"' + String(/^[=+\-@]/.test(t) ? "'" + t : t).replace(/"/g, '""') + '"';
-      const rij = catalogus.puzzels.concat(s.eigen).filter(p => s.bezit[p.id]).sort((a, b) => a.nl.localeCompare(b.nl, 'nl'))
+      const rij = catalogus.puzzels.concat(s.extra, s.eigen).filter(p => s.bezit[p.id]).sort((a, b) => a.nl.localeCompare(b.nl, 'nl'))
         .map(p => [p.nl, p.stuks, p.jaar, p.nrs.join(', '), p.delen.map(d => d.titel).join(' | '), s.bezit[p.id]].map(v).join(';'));
       app.exporteer('\ufeff' + ['Titel;Stukjes;Jaar;Doosnummer;Inhoud combidoos;Aantal dozen', ...rij].join('\r\n') + '\r\n');
     };

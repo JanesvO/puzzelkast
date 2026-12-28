@@ -87,6 +87,14 @@
   #scanform .rij button { padding:0 14px; }
   .zacht { color:var(--zacht); }
 
+  #nieuwbalk { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:20px; padding:8px 8px 8px 16px; border:1px solid var(--rand); border-radius:12px; background:var(--vlak); }
+  .nieuwe { display:flex; gap:14px; border-top:1px solid var(--lijn); padding:14px 0; }
+  .nieuwe img { flex:none; width:96px; height:96px; object-fit:contain; border-radius:8px; background:#fff; }
+  .nieuwe > div { flex:1; min-width:0; }
+  .nieuwe small { display:block; color:var(--zacht); font-size:14px; }
+  .nieuwe .rij { margin-top:10px; }
+  .nieuwe button { min-height:44px; padding:0 14px; }
+
   #menu { width:min(340px,calc(100vw - 24px)); margin:78px max(32px,calc((100vw - 1216px)/2)) auto auto; padding:8px; }
   #menu button,#menu .knop { width:100%; border:0; padding:0 16px; text-align:left; justify-content:flex-start; font-weight:400; }
   #menu button:hover,#menu .knop:hover { background:var(--bg); }
@@ -193,6 +201,7 @@
     <p id="resultaat" role="status"></p>
     <select id="sorteer" aria-label="Sorteren"><option value="nieuw">Nieuwste eerst</option><option value="oud">Oudste eerst</option><option value="titel">Op titel</option></select>
   </div>
+  <div id="nieuwbalk" role="status" hidden><span></span><button type="button">Bekijken</button></div>
   <p id="leeg" hidden></p>
   <div id="lijst"></div>
   <button id="meer" hidden>Meer laten zien</button>
@@ -200,6 +209,7 @@
 <div id="toast" role="status" hidden></div>
 
 <dialog id="menu" aria-label="Meer">
+  <button type="button" id="nieuwe">Nieuwe puzzels</button>
   <button type="button" id="telefoon" hidden>Telefoon koppelen</button>
   <a id="apk" class="knop" href="/puzzelkast.apk" hidden>Android-app installeren</a>
   <button type="button" id="export">Exporteren naar Excel</button>
@@ -258,6 +268,13 @@
   </form>
 </dialog>
 
+<dialog id="nieuwpuzzels" aria-labelledby="nieuwpuzzelstitel">
+  <h2 id="nieuwpuzzelstitel">Nieuwe puzzels</h2>
+  <p id="nieuwtekst" role="status"></p>
+  <div id="nieuwlijst"></div>
+  <div class="rij"><button class="hoofd" id="allesnieuw">Alles toevoegen</button><button id="toonoverslaan" hidden></button><button data-sluit>Sluiten</button></div>
+</dialog>
+
 <script src="/scanner.js"></script>
 <!--APP-->
 <script>
@@ -265,7 +282,7 @@ const $ = s => document.querySelector(s);
 const el = (tag, eig = {}, ...kind) => { const e = Object.assign(document.createElement(tag), eig); e.append(...kind.filter(k => k != null)); return e; };
 const FILTERS = [['heb', 'In mijn kast'], ['mis', 'Nog niet'], ['dubbel', 'Dubbel'], ['alle', 'Alles']];
 const MATEN = [['', 'Alle maten'], ['klein', 't/m 500'], ['midden', '501 t/m 1000'], ['groot', 'Meer dan 1000'], ['combi', 'Combidozen']];
-let werkVan = {}, catalogus = [], puzzels = [], bezit = {}, codes = {}, bijTitel = {}, voorraad = {}, opId = {}, filter = '', maat = '', max = 60;
+let werkVan = {}, catalogus = [], puzzels = [], bezit = {}, codes = {}, bijTitel = {}, voorraad = {}, opId = {}, filter = '', maat = '', max = 60, overgeslagen = new Set(), aanbod = [], aanbodDatum = '';
 
 const aantal = p => bezit[p.id] || 0;
 // Een plaat is een titel met een aantal stukjes. Zo herkennen we dezelfde plaat los, in een andere uitgave en in een combidoos.
@@ -308,10 +325,10 @@ const kort = p => [stuksTekst(p), p.jaar].filter(Boolean).join(' · ');
 const regel = p => [p.stuks && (/^\d+$/.test(p.stuks) ? p.stuks + ' stukjes' : p.stuks), p.jaar, p.nrs.length && 'nr. ' + p.nrs.join(', ')].filter(Boolean).join(' · ');
 
 function verwerk(s) {
-  bezit = s.bezit; codes = s.codes; puzzels = catalogus.concat(s.eigen); bijTitel = {}; voorraad = {};
+  bezit = s.bezit; codes = s.codes; puzzels = catalogus.concat(s.extra || [], s.eigen); overgeslagen = new Set(s.overgeslagen); bijTitel = {}; voorraad = {};
   opId = Object.fromEntries(puzzels.map(p => [p.id, p]));
   for (const p of puzzels) {
-    p.platen ??= (p.delen.length ? p.delen : [{ titel: p.nl, stuks: p.stuks, werk: p.werk }]).map(d => ({ naam: d.titel, ...sleutel(d.titel, d.stuks, d.werk || (p.eigen && werkVan[sleutel(d.titel, '').titel])) }));
+    p.platen ??= (p.delen.length ? p.delen : [{ titel: p.nl, stuks: p.stuks, werk: p.werk }]).map(d => ({ naam: d.titel, ...sleutel(d.titel, d.stuks, d.werk || ((p.eigen || p.extra) && werkVan[sleutel(d.titel, '').titel])) }));
     if (!p.naam) Object.assign(p, splits(p));
     p.zoek ??= plat([p.nl, p.en, p.jaar, p.tekenaar, p.stuks, ...p.nrs, ...p.delen.map(d => d.titel)].join(' '));
     if (aantal(p)) for (const t of p.platen) {
@@ -438,6 +455,7 @@ function knoppenrij(waar, keuzes, nu, kies) {
   }));
 }
 function teken() {
+  tekenNieuw();
   const focus = document.activeElement?.dataset?.f, schuif = $('#maten').scrollLeft;
   filter ||= Object.keys(bezit).length ? 'heb' : 'alle';
   const woorden = plat($('#zoek').value).split(/\s+/).filter(Boolean);
@@ -458,6 +476,47 @@ function teken() {
   if ($('#detail').open) vulDetail();
   if (focus) document.querySelector(`[data-f="${focus}"]`)?.focus({ preventScroll: true });
 }
+
+// Nieuwe puzzels: GitHub zoekt één keer per maand, hier kies je wat er in de lijst komt.
+const NIEUW = 'https://raw.githubusercontent.com/JanesvO/puzzelkast/main/nieuw.json';
+let toonOvergeslagen = false;
+async function haalNieuw() {
+  const j = await (await fetch(NIEUW, { cache: 'no-cache', referrerPolicy: 'no-referrer', credentials: 'omit' })).json();
+  if (!Array.isArray(j.puzzels)) throw new Error();
+  aanbod = j.puzzels.filter(p => /^j\d{5,12}$/.test(p.id) && p.nl && Array.isArray(p.delen) && Array.isArray(p.eans) && Array.isArray(p.nrs)); aanbodDatum = j.gecontroleerd;
+  tekenNieuw();
+}
+const nogNieuw = () => { const nrs = new Set(puzzels.filter(p => !p.eigen).flatMap(p => p.nrs)); return aanbod.filter(p => !opId[p.id] && !nrs.has(p.id.slice(1))); };
+// Heb je deze puzzel al zelf ingevoerd? Dan hoort hij niet dubbel in de lijst.
+function zelfIngevoerd(p) {
+  const s = sleutel(p.nl, p.stuks, '').plaat;
+  return puzzels.find(q => q.eigen && (q.nrs.includes(p.id.slice(1)) || p.eans.some(e => codes[e[0]] === q.id) || (s && !p.delen.length && !q.delen.length && sleutel(q.nl, q.stuks, '').plaat === s)));
+}
+async function voegToe(p) {
+  const q = zelfIngevoerd(p);
+  const samen = q && confirm(`Je hebt ${q.nl} al zelf toegevoegd. Is dat dezelfde puzzel als ${p.nl}? Dan voeg ik ze samen en blijft je aantal staan.`);
+  await post('/api/nieuw', { puzzel: p, toevoegen: true, eigen: samen ? q.id : null });
+}
+function tekenNieuw() {
+  const alle = nogNieuw(), open = alle.filter(p => !overgeslagen.has(p.id)), weg = alle.filter(p => overgeslagen.has(p.id));
+  $('#nieuwe').textContent = open.length ? `Nieuwe puzzels (${open.length})` : 'Nieuwe puzzels';
+  $('#nieuwbalk').hidden = !open.length; $('#nieuwbalk span').textContent = open.length === 1 ? 'Er is 1 nieuwe puzzel gevonden.' : `Er zijn ${open.length} nieuwe puzzels gevonden.`;
+  if (!$('#nieuwpuzzels').open) return;
+  const datum = aanbodDatum && new Date(aanbodDatum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
+  $('#nieuwtekst').textContent = !aanbodDatum ? 'De lijst met nieuwe puzzels is nu niet bereikbaar. Heb je internet?'
+    : open.length ? 'Toevoegen zet de puzzel in je lijst. Heb je hem al, tik dan daarna op het puzzelstukje.' : `Er zijn geen nieuwe puzzels. Laatst gezocht op ${datum}.`;
+  const doe = f => async e => { e.target.disabled = true; try { await f(); } catch (x) { $('#nieuwtekst').textContent = 'Niet opgeslagen: ' + (x.message || 'de app reageert niet'); e.target.disabled = false; } };
+  $('#nieuwlijst').replaceChildren(...open.concat(toonOvergeslagen ? weg : []).map(p => el('article', { className: 'nieuwe' },
+    p.img ? el('img', { src: p.img, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' }) : null,
+    el('div', {}, el('strong', { textContent: p.nl }), el('small', { textContent: regel(p) }),
+      p.delen.length ? el('small', { textContent: 'Inhoud: ' + p.delen.map(d => d.titel).join(' + ') }) : /combi/.test(p.stuks) ? el('small', { textContent: 'Welke puzzels erin zitten, staat er niet bij.' }) : null,
+      el('div', { className: 'rij' }, el('button', { type: 'button', className: 'hoofd', textContent: 'Toevoegen', onclick: doe(() => voegToe(p)) }),
+        overgeslagen.has(p.id) ? null : el('button', { type: 'button', textContent: 'Overslaan', onclick: doe(() => post('/api/nieuw', { puzzel: p, toevoegen: false })) }))))));
+  $('#allesnieuw').hidden = open.length < 2; $('#allesnieuw').onclick = doe(async () => { for (const p of open) await voegToe(p); $('#allesnieuw').disabled = false; });
+  $('#toonoverslaan').hidden = !weg.length || toonOvergeslagen; $('#toonoverslaan').textContent = `Overgeslagen tonen (${weg.length})`;
+}
+$('#toonoverslaan').onclick = () => { toonOvergeslagen = true; tekenNieuw(); };
+$('#nieuwbalk button').onclick = $('#nieuwe').onclick = () => { toonOvergeslagen = false; $('#nieuwpuzzels').showModal(); tekenNieuw(); haalNieuw().catch(() => {}); };
 
 // Scannen
 let stroom = null, lus = 0;
@@ -626,7 +685,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ca
     }
     // Deze foto's zeggen alleen "nog niet gemaakt"; de reservefoto toont de puzzel wel.
     for (const p of catalogus) if (/nog_niet_gemaakt/.test(p.img)) { p.img = p.reserve || null; p.imgs = null; }
-    await ververs();
+    await ververs(); haalNieuw().catch(() => {});
   } catch { $('#leeg').hidden = false; $('#leeg').textContent = 'De lijst kon niet worden geladen. Controleer of Puzzelkast nog aan staat en vernieuw de pagina.'; }
 })();
 </script>
