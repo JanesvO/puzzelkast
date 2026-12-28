@@ -6,14 +6,16 @@ Houd bij welke Jan van Haasteren-puzzels je hebt, op je pc en op je Android-tele
 
 1. Download [Puzzelkast.zip](https://github.com/JanesvO/puzzelkast/releases/latest/download/Puzzelkast.zip).
 2. Klik met rechts op de zip en kies **Alles uitpakken**.
-3. Dubbelklik in de uitgepakte map op **Start Puzzelkast.bat**. Python zit erbij, je hoeft niets te installeren.
+3. Dubbelklik in de uitgepakte map op **Installeren**.
+
+Je krijgt een snelkoppeling op je bureaublad en in het startmenu. Python zit erbij en je hebt geen beheerdersrechten nodig. Bijwerken gaat net zo, je verzameling blijft staan.
 
 Meldt Windows dat het de pc heeft beschermd, kies dan **Meer informatie** en **Toch uitvoeren**.
 
 ## Installeren op Android 10 of nieuwer
 
 Download [puzzelkast.apk](https://github.com/JanesvO/puzzelkast/releases/latest/download/puzzelkast.apk) op je telefoon en open het bestand. De app werkt los van de pc.
-Wil je uitwisselen met de pc, start daar dan **Start met telefoon.bat** en gebruik in de app **Bijwerken met pc**.
+Wil je uitwisselen met de pc, klik daar dan op **Telefoon koppelen** en gebruik in de app **Bijwerken met pc**.
 
 Alles blijft op je eigen apparaten, er is geen account of cloud. Voor de foto's is internet nodig.
 

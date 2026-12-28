@@ -2,6 +2,7 @@
 
 python server.py            alleen op deze pc
 python server.py --telefoon ook bereikbaar op het eigen wifi-netwerk, met code
+pythonw server.py --programma   zo start de snelkoppeling na installatie: zonder venster
 """
 import csv
 import datetime
@@ -9,13 +10,16 @@ import hashlib
 import hmac
 import io
 import json
+import os
 import re
 import secrets
 import socket
 import sqlite3
+import subprocess
 import sys
 import threading
 import time
+import urllib.request
 import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,9 +33,12 @@ def optie(naam, standaard):
     return sys.argv[sys.argv.index(naam) + 1] if naam in sys.argv else standaard
 
 
-DB = Path(optie("--db", MAP / "mijn-puzzels.db"))
+PROGRAMMA = "--programma" in sys.argv
+DATA = Path(os.environ.get("LOCALAPPDATA", MAP)) / "Puzzelkast" if PROGRAMMA else MAP
+DB = Path(optie("--db", DATA / "mijn-puzzels.db"))
+TELEFOON_AAN = DB.with_name("telefoon-aan.txt")  # keuze onthouden, alleen na installatie
 POORT = int(optie("--poort", 8791))
-TELEFOON = "--telefoon" in sys.argv
+TELEFOON = "--telefoon" in sys.argv or PROGRAMMA and TELEFOON_AAN.exists()
 CODE = None
 APK = MAP / "puzzelkast.apk"
 MISLUKT = []  # tijdstippen van foute codes
@@ -260,7 +267,7 @@ class Verzoek(BaseHTTPRequestHandler):
         if u.path == "/api/telefoon":
             if self.client_address[0] != "127.0.0.1":
                 return self.json(403, dict(fout="Alleen op de pc"))
-            return self.json(200, dict(aan=bool(CODE), adres=f"http://{eigen_ip()}:{POORT}" if CODE else None, code=CODE, apk=APK.exists()))
+            return self.json(200, dict(aan=bool(CODE), adres=f"http://{eigen_ip()}:{POORT}" if CODE else None, code=CODE, apk=APK.exists(), programma=PROGRAMMA))
         if u.path == "/":
             return self.stuur(200, "text/html; charset=utf-8", (MAP / "web" / "index.html").read_bytes())
         if u.path == "/scanner.js":
@@ -294,6 +301,9 @@ class Verzoek(BaseHTTPRequestHandler):
         # De eigen kop voorkomt dat een andere website ongemerkt iets kan wijzigen.
         if not self.toegang() or self.headers.get("X-Puzzelkast") != "1":
             return self.json(403, dict(fout="Geen toegang"))
+        if self.path in ("/api/telefoon", "/api/afsluiten") and PROGRAMMA and self.client_address[0] == "127.0.0.1":
+            self.json(200, dict(ok=True))
+            return threading.Timer(0.3, stop, (self.path == "/api/telefoon",)).start()
         if self.path not in ("/api/aantal", "/api/koppel", "/api/eigen", "/api/bijwerken"):
             return self.json(404, dict(fout="Niet gevonden"))
         try:
@@ -318,6 +328,42 @@ class Verzoek(BaseHTTPRequestHandler):
             self.json(400, dict(fout=str(e) if isinstance(e, Fout) else "Ongeldig verzoek."))
 
 
+def stop(telefoon_wisselen):
+    with SLOT:  # wacht tot een lopende wijziging klaar is
+        if telefoon_wisselen:
+            TELEFOON_AAN.unlink() if TELEFOON_AAN.exists() else TELEFOON_AAN.write_text("aan")
+            subprocess.Popen([sys.executable, *[a for a in sys.argv if a != "--herstart"], "--herstart"], cwd=MAP)
+        os._exit(0)
+
+
+def melding(tekst):
+    if PROGRAMMA:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, tekst, "Puzzelkast", 0x30)
+    else:
+        print(tekst)
+
+
+def draait_al():
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{POORT}/api/telefoon", timeout=3) as r:
+            return json.load(r).get("programma")
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = False  # anders kunnen er op Windows ongemerkt twee tegelijk draaien
+
+
+def maak_server():
+    for poging in range(40 if "--herstart" in sys.argv else 1):
+        try:
+            return Server(("0.0.0.0" if TELEFOON else "127.0.0.1", POORT), Verzoek)
+        except OSError:
+            time.sleep(0.25)
+
+
 def eigen_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
@@ -330,23 +376,31 @@ def eigen_ip():
 
 
 if __name__ == "__main__":
-    start_db()
+    server = maak_server()
+    if not server:
+        if PROGRAMMA and draait_al():
+            if "--geen-browser" not in sys.argv:
+                webbrowser.open(f"http://localhost:{POORT}")
+            sys.exit(0)
+        melding(f"Puzzelkast draait al, of een ander programma gebruikt poort {POORT}. Sluit het oude zwarte venster en probeer het opnieuw.")
+        sys.exit(1)
+    try:
+        DB.parent.mkdir(parents=True, exist_ok=True)
+        start_db()
+    except (OSError, sqlite3.Error) as e:
+        melding(f"Je verzameling kan niet worden geopend: {e}")
+        sys.exit(1)
     if TELEFOON:
         CODE = telefooncode()
         sleutelbestand = DB.with_name("telefoon-sleutel.txt")
         if not sleutelbestand.exists():
             sleutelbestand.write_text(secrets.token_hex(16))
         SLEUTEL = sleutelbestand.read_text().strip()
-    try:
-        server = ThreadingHTTPServer(("0.0.0.0" if TELEFOON else "127.0.0.1", POORT), Verzoek)
-    except OSError:
-        print(f"De app draait al, of een ander programma gebruikt poort {POORT}. Sluit het andere zwarte venster en probeer het opnieuw.")
-        sys.exit(1)
     print(f"Puzzelkast draait op http://localhost:{POORT}")
     if TELEFOON:
         print(f"\nOp je telefoon (zelfde wifi):\n\n    http://{eigen_ip()}:{POORT}\n    code: {CODE}\n")
     print("Laat dit venster open. Sluiten = app stoppen.", flush=True)
-    if "--geen-browser" not in sys.argv:
+    if "--geen-browser" not in sys.argv and "--herstart" not in sys.argv:
         webbrowser.open(f"http://localhost:{POORT}")
     try:
         server.serve_forever()

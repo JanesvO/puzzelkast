@@ -72,6 +72,7 @@
     <button id="nieuw">Zelf toevoegen</button>
     <button id="telefoon" hidden>Telefoon koppelen</button>
     <a id="apk" class="knop" href="/puzzelkast.apk" hidden>Android-app installeren</a>
+    <button id="afsluiten" hidden>Afsluiten</button>
     <button id="export">Exporteren naar Excel</button>
   </div>
   <div class="rij filters">
@@ -291,21 +292,40 @@ $('#volgende').onclick = () => vergroot(grootNu[0], grootNu[1] + 1);
 $('#inzoom').onclick = $('#grootfoto').onclick = () => $('#groot .beeld').classList.toggle('in');
 $('#groot').onclick = e => { if (e.target === $('#groot')) $('#groot').close(); };
 if (!APP && /Android/.test(navigator.userAgent)) fetch('/puzzelkast.apk', { method: 'HEAD' }).then(r => { $('#apk').hidden = !r.ok; }).catch(() => {});
-fetch('/api/telefoon').then(r => r.ok ? r.json() : null).then(t => {
-  if (!t) return;
-  $('#telefoon').hidden = false;
-  $('#telefoon').onclick = () => {
-    $('#telefoontekst').replaceChildren(...(t.aan ? [
-      el('p', { textContent: 'Zorg dat je telefoon op dezelfde wifi zit en open in de browser:' }),
-      el('p', { style: 'font-size:22px;font-weight:600;overflow-wrap:anywhere', textContent: t.adres }),
-      el('p', {}, 'Vul daar één keer deze code in: ', el('strong', { style: 'font-size:22px', textContent: t.code })),
-      t.apk ? el('p', { textContent: 'Voor de Android-app: tik op je telefoon daarna op Android-app installeren. In de app vul je bij Bijwerken met pc hetzelfde adres en dezelfde code in.' }) : null,
-      t.apk ? el('p', {}, el('a', { href: '/puzzelkast.apk', textContent: 'APK op deze pc downloaden', style: 'color:inherit' })) : null,
-      el('p', { textContent: 'Tik op Barcode scannen om de camera te openen en maak een scherpe foto van de barcode.' }),
-    ] : [el('p', { textContent: 'De app is nu alleen op deze pc bereikbaar. Sluit het zwarte venster en start "Start met telefoon.bat". Klik daarna hier opnieuw voor het adres en de code.' })]));
-    $('#telefoonvenster').showModal();
+const telefoonStand = () => fetch('/api/telefoon').then(r => r.ok ? r.json() : null).catch(() => null);
+function toonTelefoon(t) {
+  const aanzetten = async e => {
+    e.target.disabled = true; e.target.textContent = 'Even geduld…';
+    await fetch('/api/telefoon', { method: 'POST', headers: { 'X-Puzzelkast': '1' } }).catch(() => {});
+    for (let i = 0; i < 40; i++) {
+      await new Promise(r => setTimeout(r, 500));
+      const n = await telefoonStand(); if (n && n.aan !== t.aan) return toonTelefoon(n);
+    }
+    $('#telefoontekst').replaceChildren(el('p', { textContent: 'Dat is niet gelukt. Sluit Puzzelkast af en start het opnieuw.' }));
   };
-}).catch(() => {});
+  $('#telefoontekst').replaceChildren(...(t.aan ? [
+    el('p', { textContent: 'Zorg dat je telefoon op dezelfde wifi zit en open in de browser:' }),
+    el('p', { style: 'font-size:22px;font-weight:600;overflow-wrap:anywhere', textContent: t.adres }),
+    el('p', {}, 'Vul daar één keer deze code in: ', el('strong', { style: 'font-size:22px', textContent: t.code })),
+    t.apk ? el('p', { textContent: 'Voor de Android-app: tik op je telefoon daarna op Android-app installeren. In de app vul je bij Bijwerken met pc hetzelfde adres en dezelfde code in.' }) : null,
+    t.apk ? el('p', {}, el('a', { href: '/puzzelkast.apk', textContent: 'APK op deze pc downloaden', style: 'color:inherit' })) : null,
+    el('p', { textContent: 'Tik op Barcode scannen om de camera te openen en maak een scherpe foto van de barcode.' }),
+    t.programma ? el('button', { type: 'button', textContent: 'Telefoon niet meer toestaan', onclick: aanzetten }) : null,
+  ].filter(Boolean) : t.programma ? [
+    el('p', { textContent: 'Puzzelkast is nu alleen op deze pc bereikbaar. Sta je telefoon toe om te koppelen. Vraagt Windows om toestemming, sta dan alleen privénetwerken toe.' }),
+    el('button', { className: 'hoofd', type: 'button', textContent: 'Telefoon toestaan', onclick: aanzetten }),
+  ] : [el('p', { textContent: 'De app is nu alleen op deze pc bereikbaar. Sluit het zwarte venster en start "Start met telefoon.bat". Klik daarna hier opnieuw voor het adres en de code.' })]));
+}
+if (!APP) telefoonStand().then(t => {
+  if (!t) return;
+  $('#telefoon').hidden = false; $('#afsluiten').hidden = !t.programma;
+  $('#afsluiten').onclick = async () => {
+    await fetch('/api/afsluiten', { method: 'POST', headers: { 'X-Puzzelkast': '1' } }).catch(() => {});
+    document.body.replaceChildren(el('p', { style: 'text-align:center;margin-top:20vh', textContent: 'Puzzelkast is afgesloten. Je kunt dit tabblad sluiten.' }));
+    catalogus = [];
+  };
+  $('#telefoon').onclick = async () => { toonTelefoon(await telefoonStand() || t); $('#telefoonvenster').showModal(); };
+});
 $('#scanform').onsubmit = e => { e.preventDefault(); toonCode($('#code').value); };
 $('#scanvenster').onclose = stopCamera;
 $('#fotoknop').onclick = () => $('#foto').click();
@@ -361,7 +381,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ca
     const getal = s => (/combi/.test(s) ? 1e6 : 0) + parseInt(s);
     $('#stuks').append(...Object.keys(telling).sort((a, b) => getal(a) - getal(b)).map(s => el('option', { value: s, textContent: `${s} (${telling[s]})` })));
     await ververs();
-  } catch { $('#resultaat').textContent = 'De lijst kon niet worden geladen. Controleer of het zwarte venster van de app nog open staat en vernieuw de pagina.'; }
+  } catch { $('#resultaat').textContent = 'De lijst kon niet worden geladen. Controleer of Puzzelkast nog aan staat en vernieuw de pagina.'; }
 })();
 </script>
 </body>

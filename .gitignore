@@ -14,3 +14,4 @@ puzzel-app/python/
 *.idsig
 *.zip
 __pycache__/
+*.exe
