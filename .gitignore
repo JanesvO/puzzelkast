@@ -1,0 +1,16 @@
+# Persoonlijk: je verzameling, koppelcode en de sleutel van de Android-app
+*.db
+*.db-*
+backup/
+telefoon-code.txt
+telefoon-sleutel.txt
+android/sleutel/
+.claude/
+
+# Gemaakte of opgehaalde bestanden: deze zitten in de download
+android/uit/
+puzzel-app/python/
+*.apk
+*.idsig
+*.zip
+__pycache__/

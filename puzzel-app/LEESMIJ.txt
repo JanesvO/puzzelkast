@@ -1,0 +1,25 @@
+PUZZELKAST
+
+Kreeg je een zip? Klik er met rechts op, kies "Alles uitpakken" en start vanuit de uitgepakte map.
+Je hoeft niets te installeren: Python zit erbij, in de map python. Werkt op Windows 10 en 11 (64-bits).
+Meldt Windows dat het de pc heeft beschermd, kies dan "Meer informatie" en "Toch uitvoeren".
+
+Starten op de pc:       dubbelklik op "Start Puzzelkast.bat"
+Ook op je telefoon:     dubbelklik op "Start met telefoon.bat" en klik in de app op "Telefoon koppelen".
+                        Daar staan het adres en de code. De code hoef je op je telefoon maar een keer in te vullen.
+                        Je telefoon moet op dezelfde wifi zitten. Vraagt Windows om toestemming,
+                        sta dan alleen prive-netwerken toe.
+Stoppen:                sluit het zwarte venster
+
+ANDROID-APP (Android 10 of nieuwer)
+1. Start op de pc "Start met telefoon.bat" en klik op "Telefoon koppelen".
+2. Open op je telefoon het adres in de browser, vul de code in en tik op "Android-app installeren".
+   Android vraagt of je apps uit deze browser wilt toestaan. Dat mag je daarna weer uitzetten.
+3. Open de app, tik op "Bijwerken met pc" en vul hetzelfde adres en dezelfde code in.
+De app werkt daarna ook zonder pc. Hij wisselt vanzelf uit als de pc-app aan staat en je thuis bent.
+Verandert het adres van je pc, vul dan het nieuwe adres in bij "Bijwerken met pc".
+Verwijder je de app, dan verdwijnt de verzameling op je telefoon. Werk dus eerst bij met de pc.
+
+Je verzameling staat in mijn-puzzels.db. Naar een andere pc verhuizen: sluit de app en kopieer dat bestand mee. Bij de eerste start van de dag komt er een kopie in de map backup.
+Bronnen van de puzzellijst: puzzel-1000-stukjes.nl en jumboplay.com (28 december 2026).
+Voor de afbeeldingen is internet nodig, voor de rest niet.

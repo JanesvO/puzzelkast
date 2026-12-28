@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+puzzel-app/LEESMIJ.txt text eol=crlf
+*.png binary

@@ -1,0 +1,26 @@
+# Puzzelkast
+
+Houd bij welke Jan van Haasteren-puzzels je hebt, op je pc en op je Android-telefoon. Met barcodes scannen, dubbele puzzels en combidozen.
+
+## Installeren op Windows 10 of 11
+
+1. Download [Puzzelkast.zip](https://github.com/JanesvO/puzzelkast/releases/latest/download/Puzzelkast.zip).
+2. Klik met rechts op de zip en kies **Alles uitpakken**.
+3. Dubbelklik in de uitgepakte map op **Start Puzzelkast.bat**. Python zit erbij, je hoeft niets te installeren.
+
+Meldt Windows dat het de pc heeft beschermd, kies dan **Meer informatie** en **Toch uitvoeren**.
+
+## Installeren op Android 10 of nieuwer
+
+Download [puzzelkast.apk](https://github.com/JanesvO/puzzelkast/releases/latest/download/puzzelkast.apk) op je telefoon en open het bestand. De app werkt los van de pc.
+Wil je uitwisselen met de pc, start daar dan **Start met telefoon.bat** en gebruik in de app **Bijwerken met pc**.
+
+Alles blijft op je eigen apparaten, er is geen account of cloud. Voor de foto's is internet nodig.
+
+## Zelf bouwen
+
+- Pc-app: `python puzzel-app/server.py` (Python 3, geen extra pakketten).
+- APK: `python android/bouw.py <build-tools> <platform> <jdk>` met de Android SDK build-tools 35, platform 35 en JDK 21.
+- Zip: zet de Windows embeddable package van python.org in `puzzel-app/python` en start `python maak-zip.py`.
+
+Dit is een hobbyproject en hoort niet bij Jumbo of Jan van Haasteren. Bronnen van de puzzellijst: puzzel-1000-stukjes.nl en jumboplay.com.
