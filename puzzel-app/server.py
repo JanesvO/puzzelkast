@@ -272,6 +272,8 @@ class Verzoek(BaseHTTPRequestHandler):
             return self.stuur(200, "text/html; charset=utf-8", (MAP / "web" / "index.html").read_bytes())
         if u.path == "/scanner.js":
             return self.stuur(200, "text/javascript; charset=utf-8", (MAP / "web" / "scanner.js").read_bytes())
+        if u.path == "/kop.woff2":
+            return self.stuur(200, "font/woff2", (MAP / "web" / "kop.woff2").read_bytes())
         if u.path == "/puzzelkast.apk" and APK.exists():
             return self.stuur(200, "application/vnd.android.package-archive", APK.read_bytes(),
                               [("Content-Disposition", 'attachment; filename="puzzelkast.apk"')])

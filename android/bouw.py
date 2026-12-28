@@ -19,7 +19,8 @@ def doe(*a):
 html = (APP / "web/index.html").read_text(encoding="utf-8")
 assert html.count("<!--APP-->") == 1
 (UIT / "assets/index.html").write_text(html.replace("<!--APP-->", '<script src="/lokaal.js"></script>'), encoding="utf-8", newline="\n")
-shutil.copy(APP / "web/scanner.js", UIT / "assets")
+for naam in ("scanner.js", "kop.woff2", "kop-licentie.txt"):
+    shutil.copy(APP / "web" / naam, UIT / "assets")
 shutil.copy(HIER / "web/lokaal.js", UIT / "assets")
 shutil.copy(APP / "catalogus.json", UIT / "assets")
 jar = PF / "android.jar"

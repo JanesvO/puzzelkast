@@ -5,88 +5,207 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Puzzelkast</title>
 <style>
-  :root { --bg:#f3f6f8; --vlak:#fff; --tekst:#16242e; --zacht:#5a6b77; --lijn:#d5dee4; --blauw:#0b5c86; --op-blauw:#fff; --geel:#ffd34d; --groen:#1c7a4b; }
-  @media (max-width:600px) { header { position:static !important; } }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0f1a21; --vlak:#182630; --tekst:#e8eff3; --zacht:#9db0bc; --lijn:#2c3e4a; --blauw:#6fc1ea; --op-blauw:#0b1a23; --geel:#ffd34d; --groen:#6fd3a0; } }
+  @font-face { font-family:"Bricolage Grotesque"; font-weight:700; font-display:swap; src:url(/kop.woff2) format("woff2"); }
+  /* Geel betekent overal: deze heb je. */
+  :root { color-scheme:light dark; --bg:#edf2f5; --vlak:#fff; --tekst:#16242e; --zacht:#4c5e6a; --lijn:#d5dee4; --rand:#9db0bc; --kop:#0b4f74; --hoofd:#0b4f74; --op-hoofd:#fff; --link:#0b5c86; --geel:#ffd34d; --inkt:#16242e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1a21; --vlak:#182630; --tekst:#e8eff3; --zacht:#9db0bc; --lijn:#2c3e4a; --rand:#58707f; --kop:#0a3b57; --hoofd:#6fc1ea; --op-hoofd:#0b1a23; --link:#6fc1ea; } }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
-  body { margin:0; background:var(--bg); color:var(--tekst); font:16px/1.45 "Segoe UI",system-ui,sans-serif; }
-  button,input,select { font:inherit; color:inherit; }
-  button { cursor:pointer; min-height:40px; border:1px solid var(--lijn); border-radius:8px; background:var(--vlak); padding:6px 14px; }
-  .knop { min-height:40px; border:1px solid var(--lijn); border-radius:8px; padding:7px 14px; color:inherit; text-decoration:none; }
-  button.hoofd { background:var(--blauw); color:var(--op-blauw); border-color:var(--blauw); font-weight:600; }
-  :focus-visible { outline:3px solid var(--geel); outline-offset:2px; }
-  header { background:var(--vlak); border-bottom:1px solid var(--lijn); position:sticky; top:0; z-index:2; }
-  .binnen { max-width:1280px; margin:auto; padding:12px 16px; }
-  .rij { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  body { margin:0; background:var(--bg); color:var(--tekst); font:16px/1.4 "Segoe UI",system-ui,sans-serif; }
+  button,input,select,textarea { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  button:disabled { cursor:default; }
+  svg { display:block; flex:none; }
   p { overflow-wrap:anywhere; }
-  h1 { font-size:22px; margin:0 auto 0 0; }
-  input,select { min-height:40px; border:1px solid var(--lijn); border-radius:8px; background:var(--vlak); padding:6px 10px; min-width:0; }
-  #zoek { flex:1 1 220px; }
-  .filters { margin-top:10px; }
-  .filters button[aria-pressed=true] { background:var(--blauw); color:var(--op-blauw); border-color:var(--blauw); }
-  .filters b { font-variant-numeric:tabular-nums; margin-left:4px; }
-  #lijst { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:14px; }
-  .kaart { background:var(--vlak); border:1px solid var(--lijn); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
-  .kaart.heb { border-color:var(--groen); box-shadow:inset 0 4px 0 var(--groen); }
-  .plaat { position:relative; flex:none; overflow:hidden; aspect-ratio:4/3; background:#fff; display:grid; place-items:center; color:#5a6b77; font-size:14px; }
+  a { color:var(--link); }
+  :focus-visible { outline:3px solid var(--tekst); outline-offset:2px; }
+  header :focus-visible { outline-color:var(--geel); }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  h1,.groots { font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif; font-weight:700; letter-spacing:-.01em; line-height:1.1; }
+
+  button,.knop { min-height:48px; border:1px solid var(--rand); border-radius:10px; background:var(--vlak); padding:0 18px; font-weight:600; }
+  .knop { display:flex; align-items:center; color:inherit; text-decoration:none; }
+  button.hoofd { background:var(--hoofd); color:var(--op-hoofd); border-color:var(--hoofd); }
+  button.tekstknop { min-height:44px; border:0; background:none; padding:0 4px; color:var(--link); font-weight:400; text-decoration:underline; }
+
+  .binnen { max-width:1280px; margin:auto; padding:0 32px; }
+  header { background:var(--kop); color:#fff; position:sticky; top:0; z-index:2; }
+  .balk { display:flex; align-items:center; gap:16px; padding-top:18px; padding-bottom:18px; }
+  h1 { display:flex; align-items:center; gap:10px; margin:0 12px 0 0; font-size:26px; }
+  .zoek { flex:1; min-width:0; display:flex; align-items:center; gap:10px; height:48px; padding:0 16px; border-radius:10px; background:var(--vlak); color:var(--zacht); }
+  .zoek:focus-within { outline:3px solid var(--geel); outline-offset:2px; }
+  #zoek { flex:1; min-width:0; height:100%; border:0; outline:0; background:none; color:var(--tekst); }
+  .acties { display:flex; gap:12px; }
+  .acties button { display:flex; align-items:center; justify-content:center; gap:10px; background:none; border-color:#8db6cc; color:#fff; white-space:nowrap; }
+  .acties #scan { background:#fff; border-color:#fff; color:#0b4f74; }
+  #menuknop { width:48px; padding:0; }
+  .acties button > span::first-letter { text-transform:uppercase; }
+  #menuknop span { display:none; }
+  #filters { display:flex; gap:4px; }
+  #filters button { display:flex; align-items:baseline; gap:10px; min-height:56px; padding:12px 22px; border:0; border-radius:12px 12px 0 0; background:none; color:#fff; font-weight:400; }
+  #filters b { font-size:28px; line-height:1; font-variant-numeric:tabular-nums; }
+  #filters button[aria-pressed=true] { background:var(--bg); color:var(--tekst); font-weight:600; }
+
+  main { padding-top:20px !important; padding-bottom:40px !important; }
+  .onder { display:flex; align-items:center; flex-wrap:wrap; gap:12px 16px; margin-bottom:20px; }
+  #maten { display:flex; gap:8px; }
+  #maten button { flex:none; min-height:44px; border-radius:22px; font-weight:400; }
+  #maten button[aria-pressed=true] { background:var(--tekst); border-color:var(--tekst); color:var(--bg); }
+  #resultaat { flex:1 1 250px; margin:0; text-align:right; color:var(--zacht); font-size:15px; }
+  #sorteer { min-height:44px; border:0; border-radius:8px; background:var(--bg); color:var(--link); font-weight:600; }
+  #leeg { margin:32px 0; font-size:18px; max-width:44ch; }
+
+  #lijst { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:20px; }
+  .kaart { position:relative; min-width:0; background:var(--vlak); border-radius:12px; overflow:hidden; }
+  .plaat { position:relative; display:grid; place-items:center; width:100%; min-height:0; aspect-ratio:4/3; padding:0; border:0; border-radius:0; overflow:hidden; background:#fff; color:#4c5e6a; font-size:14px; font-weight:400; }
   /* Los van de hoogte van het vak, anders duwt een staande foto zich over de titel heen. */
-  .plaat img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; display:block; }
-  button.plaat { width:100%; border:0; border-radius:0; padding:0; min-height:0; cursor:zoom-in; }
-  button.plaat:focus-visible { outline-offset:-3px; }
-  .bijschrift { position:absolute; left:6px; bottom:6px; background:#16242ee0; color:#fff; border-radius:4px; padding:1px 7px; font-size:12px; }
+  .plaat img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; transition:transform .18s ease; }
+  .plaat:focus-visible { outline:3px solid #16242e; outline-offset:-3px; }
+  .kaart .plaat:hover img { transform:scale(1.03); }
+  .kaart.dof .plaat img { filter:grayscale(.85); opacity:.6; }
+  .bijschrift { position:absolute; left:8px; bottom:8px; background:#16242ee0; color:#fff; border-radius:6px; padding:2px 8px; font-size:12px; }
+  .info { padding:12px 14px 16px; }
+  .info h2 { font-size:16px; line-height:1.3; font-weight:600; margin:0 0 2px; overflow-wrap:anywhere; }
+  .info p { margin:0; color:var(--zacht); font-size:14px; }
+  .info .merk { display:inline-block; margin-top:6px; padding:2px 8px; border-radius:6px; background:var(--tekst); color:var(--bg); font-size:13px; font-weight:600; }
+  .stuk { position:absolute; top:4px; right:4px; display:grid; place-items:center; width:52px; min-height:52px; padding:0; border:0; border-radius:26px; background:none; filter:drop-shadow(0 1px 3px #0a1e2d80); }
+  .stuk:focus-visible { outline-color:#16242e; background:#fff; }
+  #meer { display:block; margin:24px auto 0; }
+
+  dialog { border:0; border-radius:16px; background:var(--vlak); color:var(--tekst); width:min(560px,calc(100vw - 24px)); max-height:min(92vh,900px); padding:24px; }
+  dialog::backdrop { background:#0a1b26b8; }
+  dialog h2 { margin:0 0 12px; font-size:22px; }
+  dialog label { display:block; margin:12px 0; }
+  dialog input,dialog textarea { width:100%; min-height:48px; border:1px solid var(--rand); border-radius:10px; background:var(--vlak); padding:8px 12px; }
+  .rij { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .keus { display:flex; gap:12px; align-items:center; border-top:1px solid var(--lijn); padding:12px 0; }
+  .keus div { flex:1; min-width:0; }
+  .keus small { color:var(--zacht); display:block; font-size:14px; }
+  video { width:100%; max-height:60vh; object-fit:cover; border-radius:12px; background:#000; margin-top:12px; }
+  #melding { min-height:1.4em; }
+  #gevonden { display:flex; flex-direction:column; gap:10px; }
+  #scanform .rij button { padding:0 14px; }
+  .zacht { color:var(--zacht); }
+
+  #menu { width:min(340px,calc(100vw - 24px)); margin:78px max(32px,calc((100vw - 1216px)/2)) auto auto; padding:8px; }
+  #menu button,#menu .knop { width:100%; border:0; padding:0 16px; text-align:left; justify-content:flex-start; font-weight:400; }
+  #menu button:hover,#menu .knop:hover { background:var(--bg); }
+
   #groot { width:min(1200px,calc(100vw - 16px)); max-width:none; max-height:96vh; padding:12px; }
   #groot .beeld { overflow:auto; height:min(76vh,860px); background:#fff; border-radius:8px; display:flex; }
   #groot img { margin:auto; width:100%; height:100%; object-fit:contain; cursor:zoom-in; }
   #groot .beeld.in img { width:220%; height:auto; max-width:none; margin:0; cursor:zoom-out; }
   #groot .rij { margin-top:10px; }
   #groottekst { flex:1 1 200px; margin:0; }
-  .info { padding:10px 12px; flex:1; }
-  .info h2 { font-size:16px; line-height:1.3; margin:0 0 4px; overflow-wrap:anywhere; }
-  .info p { margin:0; color:var(--zacht); font-size:14px; }
-  .info .ook { color:var(--tekst); margin-top:6px; }
-  .merk { display:inline-block; background:var(--geel); color:#332700; border-radius:4px; padding:1px 7px; font-size:13px; font-weight:600; margin-top:6px; }
-  .tel { display:flex; align-items:center; justify-content:space-between; padding:0 12px 12px; }
-  .tel button { width:44px; padding:0; font-size:20px; }
-  .tel span { font-weight:600; }
-  #meer { display:block; margin:20px auto; }
-  dialog { border:1px solid var(--lijn); border-radius:12px; background:var(--vlak); color:var(--tekst); width:min(560px,calc(100vw - 24px)); max-height:88vh; padding:18px; }
-  dialog::backdrop { background:#0009; }
-  dialog h2 { margin:0 0 10px; font-size:20px; }
-  dialog input, dialog textarea { width:100%; font:inherit; color:inherit; }
-  textarea { border:1px solid var(--lijn); border-radius:8px; background:var(--vlak); padding:6px 10px; }
-  dialog label { display:block; margin:10px 0; }
-  .keus { display:flex; gap:10px; align-items:center; border-top:1px solid var(--lijn); padding:10px 0; }
-  .keus div { flex:1; min-width:0; }
-  .keus small { color:var(--zacht); display:block; }
-  video { width:100%; border-radius:8px; background:#000; }
-  #melding { min-height:1.5em; }
-  .leeg { color:var(--zacht); }
+
+  #detail { width:min(920px,calc(100vw - 24px)); padding:0; }
+  #detail[open] { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); }
+  #detail .plaat { aspect-ratio:auto; height:100%; min-height:320px; cursor:zoom-in; }
+  #detailtekst { display:flex; flex-direction:column; gap:20px; padding:28px; }
+  #detailtekst h2 { margin:0; font-size:28px; overflow-wrap:anywhere; }
+  #detailtekst h3,.antwoord h3 { margin:0 0 8px; font-size:16px; font-weight:600; }
+  #detailtekst p { margin:0; }
+  .tel { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px; border-radius:12px; background:var(--bg); }
+  .tel.heb { background:var(--geel); color:var(--inkt); }
+  .tel button { width:48px; padding:0; border-color:#9db0bc; background:#fff; color:#16242e; font-size:22px; }
+  .tel button:disabled { opacity:.45; }
+  .tel button:focus-visible { outline-color:#16242e; }
+  .lijst { margin:0; padding:0; list-style:none; font-size:15px; }
+  .lijst li { display:flex; justify-content:space-between; gap:16px; padding:10px 0; border-top:1px solid var(--lijn); }
+  .lijst span:last-child { color:var(--zacht); text-align:right; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; margin:0; padding-top:16px; border-top:1px solid var(--lijn); font-size:15px; }
+  dt { color:var(--zacht); }
+  dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+
+  .antwoord { display:flex; flex-direction:column; gap:18px; margin-top:12px; }
+  .uitslag { display:flex; align-items:center; gap:16px; padding:20px; border-radius:12px; background:#0b4f74; color:#fff; }
+  .uitslag.heb { background:var(--geel); color:var(--inkt); }
+  .uitslag .groots { margin:0; font-size:30px; }
+  .uitslag p { margin:4px 0 0; }
+  .wat { display:flex; align-items:center; gap:14px; }
+  .wat img { flex:none; width:124px; height:93px; object-fit:contain; border-radius:8px; background:#fff; }
+  .wat strong { display:block; font-size:18px; font-weight:600; line-height:1.25; }
+  .knoppen { display:flex; flex-direction:column; gap:10px; }
+
+  #toast { position:fixed; left:50%; bottom:24px; translate:-50% 0; z-index:4; display:flex; align-items:center; gap:16px; width:max-content; max-width:calc(100vw - 24px); padding:6px 8px 6px 18px; border-radius:12px; background:var(--tekst); color:var(--bg); }
+  #toast button { min-height:44px; border:0; background:none; color:inherit; text-decoration:underline; white-space:nowrap; }
+  #toast button:focus-visible { outline-color:var(--bg); outline-offset:-3px; }
+
+  @media (max-width:1000px) and (min-width:701px) { h1 span { display:none; } h1 { margin:0; } .acties { gap:8px; } }
+  @media (max-width:700px) {
+    .binnen { padding:0 16px; }
+    header { position:static; }
+    .balk { gap:12px; padding-top:12px; padding-bottom:12px; }
+    h1 { margin:0; }
+    h1 span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    #filters { gap:2px; }
+    #filters button { flex:1 1 auto; flex-direction:column; align-items:center; gap:3px; padding:10px 4px; border-radius:10px 10px 0 0; font-size:13px; white-space:nowrap; }
+    #filters b { font-size:22px; }
+    /* Dezelfde knoppen als bovenaan op de pc, hier onder je duim. */
+    .acties { position:fixed; left:0; right:0; bottom:0; z-index:3; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; padding:8px 12px calc(8px + env(safe-area-inset-bottom)); background:var(--vlak); border-top:1px solid var(--lijn); }
+    .acties button { border:0; padding:0 8px; color:var(--link); font-size:15px; }
+    .acties #scan { order:0; min-height:54px; padding:0 24px; border-radius:27px; background:var(--hoofd); color:var(--op-hoofd); font-size:16px; }
+    .acties #nieuw { order:-1; }
+    .acties #menuknop { width:auto; order:1; }
+    .acties :focus-visible { outline-color:var(--tekst); }
+    #menuknop span { display:inline; }
+    #menuknop svg, .lang { display:none; }
+    main { padding-top:12px !important; padding-bottom:104px !important; }
+    .onder { gap:4px 12px; margin-bottom:12px; }
+    #maten { flex:0 0 calc(100% + 32px); margin:0 -16px; padding:4px 16px; overflow-x:auto; scrollbar-width:none; }
+    #maten button { font-size:15px; padding:0 16px; }
+    #resultaat { flex:1 1 0; text-align:left; font-size:14px; }
+    .uitslag { gap:12px; padding:18px 16px; }
+    .uitslag .groots { font-size:27px; }
+    #lijst { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .info { padding:8px 12px 12px; }
+    .info h2 { font-size:15px; }
+    .info p { font-size:13px; }
+    #toast { bottom:calc(84px + env(safe-area-inset-bottom)); }
+    #menu { width:100vw; max-width:none; margin:auto 0 0; border-radius:20px 20px 0 0; padding:12px 12px calc(12px + env(safe-area-inset-bottom)); }
+    #detail,#scanvenster { width:100vw; max-width:none; height:100vh; height:100dvh; max-height:none; margin:0; border-radius:0; }
+    #detail[open] { display:block; overflow-y:auto; }
+    #detail .plaat { height:auto; min-height:0; aspect-ratio:4/3; }
+    #detailtekst { padding:20px 16px 28px; }
+    #scanvenster { padding:20px 16px 28px; }
+  }
+  @media (max-width:360px) { .acties #scan svg { display:none; } .info h2 { font-size:14px; } }
+  @media (prefers-reduced-motion: reduce) { .plaat img { transition:none; } .kaart .plaat:hover img { transform:none; } }
 </style>
 </head>
 <body>
-<header><div class="binnen">
-  <div class="rij">
-    <h1>Puzzelkast</h1>
-    <button class="hoofd" id="scan">Barcode scannen</button>
-    <button id="nieuw">Zelf toevoegen</button>
-    <button id="telefoon" hidden>Telefoon koppelen</button>
-    <a id="apk" class="knop" href="/puzzelkast.apk" hidden>Android-app installeren</a>
-    <button id="afsluiten" hidden>Afsluiten</button>
-    <button id="export">Exporteren naar Excel</button>
+<header>
+  <div class="binnen balk">
+    <h1><svg aria-hidden="true" width="36" height="36" viewBox="25 20 72 69"><path fill="#ffd34d" d="M28,38h17a10,10 0 1 1 18,0h17v17a10,10 0 1 1 0,18v13h-52v-13a10,10 0 1 0 0,-18z"/></svg><span>Puzzelkast</span></h1>
+    <label class="zoek"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input id="zoek" type="search" placeholder="Zoek op titel, nummer of jaar" aria-label="Zoeken op titel, doosnummer of jaar"></label>
+    <div class="acties">
+      <button id="scan"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M12 8v8M16 8v8"/></svg><span><span class="lang">Barcode </span>scannen</span></button>
+      <button id="nieuw"><span><span class="lang">Zelf </span>toevoegen</span></button>
+      <button id="menuknop" aria-haspopup="dialog" aria-label="Meer"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg><span>Meer</span></button>
+    </div>
   </div>
-  <div class="rij filters">
-    <input id="zoek" type="search" placeholder="Zoek op titel, doosnummer of jaar" aria-label="Zoeken">
-    <select id="stuks" aria-label="Aantal stukjes"><option value="">Alle formaten</option></select>
+  <nav class="binnen" id="filters" aria-label="Welke puzzels"></nav>
+</header>
+<main class="binnen">
+  <div class="onder">
+    <div id="maten" role="group" aria-label="Aantal stukjes"></div>
+    <p id="resultaat" role="status"></p>
     <select id="sorteer" aria-label="Sorteren"><option value="nieuw">Nieuwste eerst</option><option value="oud">Oudste eerst</option><option value="titel">Op titel</option></select>
   </div>
-  <div class="rij filters" id="filters"></div>
-</div></header>
-<main class="binnen">
-  <p id="resultaat" class="leeg" role="status"></p>
+  <p id="leeg" hidden></p>
   <div id="lijst"></div>
   <button id="meer" hidden>Meer laten zien</button>
 </main>
+<div id="toast" role="status" hidden></div>
+
+<dialog id="menu" aria-label="Meer">
+  <button type="button" id="telefoon" hidden>Telefoon koppelen</button>
+  <a id="apk" class="knop" href="/puzzelkast.apk" hidden>Android-app installeren</a>
+  <button type="button" id="export">Exporteren naar Excel</button>
+  <button type="button" id="afsluiten" hidden>Afsluiten</button>
+  <button type="button" data-sluit>Menu sluiten</button>
+</dialog>
 
 <dialog id="scanvenster" aria-labelledby="scantitel">
   <h2 id="scantitel">Barcode scannen</h2>
@@ -111,6 +230,11 @@
   <div class="rij"><p id="groottekst"></p>
     <button type="button" id="vorige">Vorige</button><button type="button" id="volgende">Volgende</button>
     <button type="button" id="inzoom">In- of uitzoomen</button><button type="button" class="hoofd" data-sluit>Sluiten</button></div>
+</dialog>
+
+<dialog id="detail" aria-labelledby="detailtitel">
+  <div id="detailfoto"></div>
+  <div id="detailtekst"></div>
 </dialog>
 
 <dialog id="telefoonvenster" aria-labelledby="telefoontitel">
@@ -139,8 +263,9 @@
 <script>
 const $ = s => document.querySelector(s);
 const el = (tag, eig = {}, ...kind) => { const e = Object.assign(document.createElement(tag), eig); e.append(...kind.filter(k => k != null)); return e; };
-const FILTERS = [['alle', 'Alle'], ['heb', 'Heb ik'], ['mis', 'Mis ik'], ['dubbel', 'Dubbel']];
-let werkVan = {}, catalogus = [], puzzels = [], bezit = {}, codes = {}, bijTitel = {}, voorraad = {}, opId = {}, filter = 'alle', max = 60;
+const FILTERS = [['heb', 'In mijn kast'], ['mis', 'Nog niet'], ['dubbel', 'Dubbel'], ['alle', 'Alles']];
+const MATEN = [['', 'Alle maten'], ['klein', 't/m 500'], ['midden', '501 t/m 1000'], ['groot', 'Meer dan 1000'], ['combi', 'Combidozen']];
+let werkVan = {}, catalogus = [], puzzels = [], bezit = {}, codes = {}, bijTitel = {}, voorraad = {}, opId = {}, filter = '', maat = '', max = 60;
 
 const aantal = p => bezit[p.id] || 0;
 // Een plaat is een titel met een aantal stukjes. Zo herkennen we dezelfde plaat los, in een andere uitgave en in een combidoos.
@@ -156,6 +281,30 @@ const inCombi = plaat => puzzelsMetCombi().some(c => c.platen.some(t => t.plaat 
 const puzzelsMetCombi = () => Object.keys(bezit).map(id => opId[id]).filter(p => p?.delen.length);
 const dubbelePlaten = p => aantal(p) ? p.platen.filter(t => t.plaat ? voorraad[t.plaat] > 1 : aantal(p) > 1) : [];
 const plat = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const maatVan = p => {
+  if (p.delen.length || /combi/.test(p.stuks)) return 'combi';
+  const n = parseInt(String(p.stuks).replace(/\./g, ''));
+  return !n ? '' : n <= 500 ? 'klein' : n <= 1000 ? 'midden' : 'groot';
+};
+// Splitst "De Sluizen (Heruitgave / Uitgave Scandinavië)" in een titel en een uitgave.
+function splits(p) {
+  if (p.eigen) return { naam: p.nl, uitgave: p.delen.length ? 'Combidoos' : '' };
+  let naam = p.nl, extra = [];
+  if (p.delen.length) {
+    const laatste = p.delen[p.delen.length - 1].titel, i = p.nl.lastIndexOf(laatste);
+    if (i >= 0) extra = [p.nl.slice(i + laatste.length).replace(/^[\s(]+|[\s)]+$/g, '').replace(/\)\s*\(/g, ' · ')];
+    naam = p.delen.map(d => d.titel).join(' + ');
+  } else for (let m; (m = naam.match(/^(.*\S)\s*\(([^()]+)\)\s*$/)); naam = m[1].replace(/\s*–\s*$/, '')) extra.unshift(m[2].trim());
+  extra = extra.filter(x => x && x !== p.jaar).map(x => x.replace('Heruitgave / Uitgave ', 'Heruitgave ').replace(/ -(?=\d)/, ' – '));
+  const uitgave = [p.delen.length && 'Combidoos', ...extra].filter(Boolean).join(' · ');
+  return { naam, uitgave: uitgave.charAt(0).toUpperCase() + uitgave.slice(1) };
+}
+const stuksTekst = p => {
+  const n = p.delen.map(d => parseInt(d.stuks));
+  if (!p.eigen && n.length && n.every(Boolean)) return (new Set(n).size === 1 ? `${n.length}× ${n[0]}` : n.join(' + ')) + ' stukjes';
+  return p.stuks && (/^[\d.]+$/.test(p.stuks) ? p.stuks + ' stukjes' : p.stuks);
+};
+const kort = p => [stuksTekst(p), p.jaar].filter(Boolean).join(' · ');
 const regel = p => [p.stuks && (/^\d+$/.test(p.stuks) ? p.stuks + ' stukjes' : p.stuks), p.jaar, p.nrs.length && 'nr. ' + p.nrs.join(', ')].filter(Boolean).join(' · ');
 
 function verwerk(s) {
@@ -163,6 +312,7 @@ function verwerk(s) {
   opId = Object.fromEntries(puzzels.map(p => [p.id, p]));
   for (const p of puzzels) {
     p.platen ??= (p.delen.length ? p.delen : [{ titel: p.nl, stuks: p.stuks, werk: p.werk }]).map(d => ({ naam: d.titel, ...sleutel(d.titel, d.stuks, d.werk || (p.eigen && werkVan[sleutel(d.titel, '').titel])) }));
+    if (!p.naam) Object.assign(p, splits(p));
     p.zoek ??= plat([p.nl, p.en, p.jaar, p.tekenaar, p.stuks, ...p.nrs, ...p.delen.map(d => d.titel)].join(' '));
     if (aantal(p)) for (const t of p.platen) {
       (bijTitel[t.titel] ??= new Set()).add(p);
@@ -185,14 +335,15 @@ function andereUitgaven(p) { return [...new Set(p.platen.flatMap(t => t.titel ? 
 const doos = q => (q.delen.length ? 'combidoos ' + q.delen.map(d => d.titel).join(' + ') + ', ' : '') + regel(q);
 
 const ANDERS = { uitgave: 'Foto van andere uitgave', delen: 'Foto van puzzel uit de doos' };
-function plaat(p) {
-  if (!p.img) return el('div', { className: 'plaat', textContent: 'Geen afbeelding' });
-  const vak = el('button', { className: 'plaat', type: 'button', onclick: () => vergroot(p, 0) });
-  vak.setAttribute('aria-label', 'Foto vergroten: ' + p.nl);
+function plaat(p, groot) {
+  if (!p.img && groot) return el('div', { className: 'plaat', textContent: 'Geen afbeelding' });
+  const vak = el('button', { className: 'plaat', type: 'button', onclick: groot ? () => vergroot(p, 0) : () => toonDetail(p) });
+  vak.setAttribute('aria-label', (groot ? 'Foto vergroten: ' : 'Meer over ') + p.nl); if (!groot) vak.dataset.f = 'p' + p.id;
+  if (!p.img) { vak.textContent = 'Geen afbeelding'; return vak; }
   const img = el('img', { loading: 'lazy', alt: '', referrerPolicy: 'no-referrer' });
   img.onerror = () => {
     if (p.reserve && img.src !== p.reserve) { img.src = p.reserve; return; }
-    vak.textContent = 'Foto nu niet beschikbaar'; vak.disabled = true;
+    vak.textContent = 'Foto nu niet beschikbaar'; vak.disabled = !!groot;
   };
   img.src = p.img; vak.append(img);
   if (p.anders) vak.append(el('span', { className: 'bijschrift', textContent: ANDERS[p.anders] }));
@@ -206,39 +357,106 @@ function vergroot(p, i) {
   const kans = [klein, p.reserve].filter(Boolean);
   img.onerror = () => { const u = kans.shift(); if (u) img.src = u; else img.onerror = null; };
   img.alt = p.nl; img.src = klein.replace(/&width=400$/, '&width=1600');
-  $('#groottekst').textContent = [p.nl, regel(p), p.anders && ANDERS[p.anders]].filter(Boolean).join(' · ');
+  $('#groottekst').textContent = [p.naam, p.uitgave, regel(p), p.anders && ANDERS[p.anders]].filter(Boolean).join(' · ');
   $('#vorige').hidden = $('#volgende').hidden = fotos.length < 2;
   if (!$('#groot').open) $('#groot').showModal();
 }
+// Het puzzelstukje uit het app-icoon: geel met vinkje is in je kast, wit met plus nog niet.
+const STUK = 'M28,38h17a10,10 0 1 1 18,0h17v17a10,10 0 1 1 0,18v13h-52v-13a10,10 0 1 0 0,-18z';
+function stukje(heb, maat, vlak = heb ? '#ffd34d' : '#fff') {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [k, w] of Object.entries({ 'aria-hidden': 'true', width: maat, height: maat, viewBox: '25 20 72 69' })) s.setAttribute(k, w);
+  for (const eig of [{ d: STUK, fill: vlak }, { d: heb ? 'M50 63l8 8 15-17' : 'M61 51v22M50 62h22', fill: 'none', stroke: heb ? '#16242e' : '#0b5c86', 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }]) {
+    const pad = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    for (const [k, w] of Object.entries(eig)) pad.setAttribute(k, w);
+    s.append(pad);
+  }
+  return s;
+}
+function dubbelTekst(p) {
+  const dub = dubbelePlaten(p);
+  return !dub.length ? '' : p.delen.length ? 'Dubbel: ' + dub.map(t => t.naam).join(', ') : `${dub[0].plaat ? voorraad[dub[0].plaat] : aantal(p)}× deze plaat`;
+}
+let toastTijd = 0;
+function toast(tekst, terug) {
+  clearTimeout(toastTijd);
+  const weg = () => { $('#toast').hidden = true; };
+  $('#toast').hidden = false;
+  $('#toast').replaceChildren(el('span', { textContent: tekst }), el('button', { type: 'button', textContent: 'Ongedaan maken', onclick: () => { weg(); terug(); } }));
+  toastTijd = setTimeout(weg, 8000);
+}
+async function wissel(p) {
+  const verschil = aantal(p) ? -1 : 1;
+  if (await tel(p, verschil)) toast(verschil > 0 ? `${p.naam} staat in je kast.` : `${p.naam} is uit je kast.`, () => tel(p, -verschil));
+}
 function kaart(p) {
-  const n = aantal(p), ook = andereUitgaven(p), dub = dubbelePlaten(p), viaCombi = !n && heb(p);
-  const min = el('button', { textContent: '−', disabled: !n, onclick: () => tel(p, -1) }); min.setAttribute('aria-label', 'Eén minder: ' + p.nl);
-  const plus = el('button', { textContent: '+', onclick: () => tel(p, 1) }); plus.setAttribute('aria-label', 'Eén erbij: ' + p.nl);
-  return el('article', { className: 'kaart' + (n || viaCombi ? ' heb' : '') }, plaat(p),
-    el('div', { className: 'info' },
-      p.link && /^https:/.test(p.link) ? el('h2', {}, el('a', { href: p.link, target: '_blank', rel: 'noreferrer', textContent: p.nl, style: 'color:inherit' })) : el('h2', { textContent: p.nl }),
-      el('p', { textContent: regel(p) }),
-      p.delen.length ? el('p', { className: 'ook', textContent: 'Inhoud: ' + p.delen.map(d => d.titel + (d.stuks ? ` (${parseInt(d.stuks)})` : '')).join(' + ') }) : null,
-      dub.length ? el('span', { className: 'merk', textContent: p.delen.length ? 'Dubbel: ' + dub.map(t => t.naam).join(', ') : `Dubbel: ${dub[0].plaat ? voorraad[dub[0].plaat] : n}× deze plaat` }) : null,
-      ook.length ? el('p', { className: 'ook', textContent: 'Zelfde plaat in bezit: ' + ook.map(doos).join(' / ') }) : null),
-    el('div', { className: 'tel' }, min, el('span', { textContent: n ? n + '× in bezit' : viaCombi ? 'Via combidoos' : 'Niet in bezit' }), plus));
+  const n = aantal(p), bezit = heb(p), dub = dubbelTekst(p), via = bezit && !n;
+  // Bij meer dozen of een combidoos kies je zelf in het detailscherm wat er weg mag.
+  const knop = el('button', { className: 'stuk', type: 'button', onclick: () => n > 1 || via ? toonDetail(p) : wissel(p) }, stukje(bezit, 42));
+  knop.setAttribute('aria-label', via ? `${p.nl} heb je via een combidoos. Meer tonen` : n > 1 ? `${p.nl} heb je ${n}×. Aantal wijzigen` : n ? `${p.nl} uit mijn kast halen` : `${p.nl} in mijn kast zetten`);
+  knop.dataset.f = 's' + p.id;
+  return el('article', { className: 'kaart' + (!bezit && filter === 'alle' ? ' dof' : '') }, plaat(p),
+    el('div', { className: 'info' }, el('h2', { textContent: p.naam }), el('p', { textContent: kort(p) }),
+      p.uitgave ? el('p', { textContent: p.uitgave }) : null,
+      dub ? el('span', { className: 'merk', textContent: dub }) : via ? el('span', { className: 'merk', textContent: 'Via combidoos' })
+        : !n && andereUitgaven(p).length ? el('span', { className: 'merk', textContent: 'Andere uitgave in je kast' }) : null),
+    knop);
+}
+function zelfdePlaat(p) {
+  const ook = andereUitgaven(p);
+  return ook.length ? el('div', {}, el('h3', { textContent: 'In je kast met dezelfde plaat' }), el('ul', { className: 'lijst' }, ...ook.map(q =>
+    el('li', {}, el('span', { textContent: q.delen.length ? q.naam : stuksTekst(q) || q.naam }), el('span', { textContent: [q.jaar, q.uitgave].filter(Boolean).join(' · ') }))))) : null;
+}
+let detailId = null;
+function vulDetail() {
+  const p = opId[detailId];
+  if (!p) { $('#detail').close(); return; }
+  const n = aantal(p), via = !n && heb(p), dub = dubbelTekst(p);
+  const stap = (teken, naam, verschil) => { const b = el('button', { type: 'button', textContent: teken, disabled: verschil < 0 && !n, onclick: () => tel(p, verschil) }); b.setAttribute('aria-label', `${naam}: ${p.nl}`); b.dataset.f = 'd' + verschil; return b; };
+  const feiten = [['Aantal stukjes', stuksTekst(p)?.replace(/ stukjes$/, '')], ['Jaar', p.jaar], ['Doosnummer', p.nrs.join(', ')], ['Tekenaar', p.tekenaar]].filter(f => f[1]);
+  const titel = el('h2', { className: 'groots', id: 'detailtitel', textContent: p.naam });
+  $('#detailtekst').replaceChildren(...[
+    el('div', {}, titel, p.uitgave ? el('p', { className: 'zacht', textContent: p.uitgave }) : null),
+    el('div', { className: 'tel' + (n || via ? ' heb' : '') }, stap('−', 'Eén minder', -1), el('strong', { textContent: n ? `${n}× in je kast` : via ? 'Via een combidoos' : 'Nog niet in je kast' }), stap('+', 'Eén erbij', 1)),
+    dub ? el('p', { textContent: p.delen.length ? dub : `Je hebt ${dub}.` }) : null,
+    zelfdePlaat(p),
+    p.delen.length ? el('div', {}, el('h3', { textContent: 'In deze doos' }), el('ul', { className: 'lijst' }, ...p.delen.map(d => el('li', {}, el('span', { textContent: d.titel }), el('span', { textContent: parseInt(d.stuks) ? parseInt(d.stuks) + ' stukjes' : '' }))))) : null,
+    feiten.length ? el('dl', {}, ...feiten.flatMap(([a, b]) => [el('dt', { textContent: a }), el('dd', { textContent: b })])) : null,
+    p.link && /^https:/.test(p.link) ? el('a', { href: p.link, target: '_blank', rel: 'noreferrer', textContent: 'Bekijk op ' + new URL(p.link).hostname.replace(/^www\./, '') }) : null,
+    el('button', { type: 'button', className: 'hoofd', textContent: 'Sluiten', onclick: () => $('#detail').close() }),
+  ].filter(Boolean));
+}
+function toonDetail(p) {
+  detailId = p.id; $('#detailfoto').replaceChildren(plaat(p, true)); vulDetail();
+  $('#detail').showModal(); $('#detail').scrollTop = 0;
+}
+const LEEG = { heb: 'Je kast is nog leeg. Scan een barcode, of tik bij Alles op het puzzelstukje van een puzzel die je hebt.', mis: 'Je hebt ze allemaal!', dubbel: 'Je hebt geen dubbele puzzels.' };
+function knoppenrij(waar, keuzes, nu, kies) {
+  $(waar).replaceChildren(...keuzes.map(([k, naam, telling]) => {
+    const b = el('button', { type: 'button', onclick: () => { kies(k); max = 60; teken(); } }, telling == null ? null : el('b', { className: 'groots', textContent: telling }), el('span', { textContent: naam }));
+    b.setAttribute('aria-pressed', nu === k); b.dataset.f = waar + k; return b;
+  }));
 }
 function teken() {
-  const woorden = plat($('#zoek').value).split(/\s+/).filter(Boolean), st = $('#stuks').value;
-  const basis = puzzels.filter(p => (!st || p.stuks === st) && woorden.every(w => p.zoek.includes(w)));
+  const focus = document.activeElement?.dataset?.f, schuif = $('#maten').scrollLeft;
+  filter ||= Object.keys(bezit).length ? 'heb' : 'alle';
+  const woorden = plat($('#zoek').value).split(/\s+/).filter(Boolean);
+  const basis = puzzels.filter(p => (!maat || maatVan(p) === maat) && woorden.every(w => p.zoek.includes(w)));
   const test = { alle: () => true, heb, mis: p => !heb(p), dubbel: p => dubbelePlaten(p).length > 0 };
-  $('#filters').replaceChildren(...FILTERS.map(([k, naam]) => {
-    const b = el('button', { onclick: () => { filter = k; max = 60; teken(); } }, naam, ' ', el('b', { textContent: basis.filter(test[k]).length }));
-    b.setAttribute('aria-pressed', filter === k); return b;
-  }));
+  knoppenrij('#filters', FILTERS.map(([k, naam]) => [k, naam, basis.filter(test[k]).length]), filter, k => { filter = k; });
+  knoppenrij('#maten', MATEN, maat, k => { maat = k; });
+  $('#maten').scrollLeft = schuif;
   const s = $('#sorteer').value, jaar = p => +p.jaar || 0;
   const uit = basis.filter(test[filter]).sort((a, b) =>
-    (s === 'nieuw' ? jaar(b) - jaar(a) : s === 'oud' ? (jaar(a) || 9999) - (jaar(b) || 9999) : 0) || a.nl.localeCompare(b.nl, 'nl'));
+    (s === 'nieuw' ? jaar(b) - jaar(a) : s === 'oud' ? (jaar(a) || 9999) - (jaar(b) || 9999) : 0) || a.naam.localeCompare(b.naam, 'nl'));
   $('#lijst').replaceChildren(...uit.slice(0, max).map(kaart));
   $('#meer').hidden = uit.length <= max;
   const dozen = Object.values(bezit).reduce((t, n) => t + n, 0), stuks = Object.entries(bezit).reduce((t, [id, n]) => t + n * (opId[id]?.platen.length || 1), 0);
-  const over = Object.values(voorraad).reduce((t, n) => t + n - 1, 0);
-  $('#resultaat').textContent = uit.length ? `Je hebt ${dozen} ${dozen === 1 ? 'doos' : 'dozen'} met samen ${stuks} ${stuks === 1 ? 'puzzel' : 'puzzels'}, waarvan ${over} dubbel.` : 'Geen puzzels gevonden. Pas je zoekopdracht of filter aan.';
+  $('#resultaat').textContent = dozen ? `${dozen} ${dozen === 1 ? 'doos' : 'dozen'} met samen ${stuks} ${stuks === 1 ? 'puzzel' : 'puzzels'}` : '';
+  $('#leeg').hidden = !!uit.length;
+  $('#leeg').textContent = !woorden.length && !maat && LEEG[filter] || 'Geen puzzels gevonden. Pas je zoekopdracht of filter aan.';
+  if ($('#detail').open) vulDetail();
+  if (focus) document.querySelector(`[data-f="${focus}"]`)?.focus({ preventScroll: true });
 }
 
 // Scannen
@@ -256,18 +474,44 @@ function keus(p, knop, actie) {
 }
 function toonCode(ruw) {
   let ean = ruw.replace(/\D/g, ''); if (ean.length === 12) ean = '0' + ean;
-  const veld = $('#code'); veld.value = ''; klaar(); $('#gevonden').replaceChildren();
+  const veld = $('#code'); veld.value = ''; begin(); klaar();
   if (!Scanner.geldig(ean)) { $('#melding').textContent = 'Dit is geen geldige barcode. Scan hem nog een keer.'; return; }
   const hits = zoekCode(ean);
-  if (hits.length) {
-    const berekend = !codes[ean] && hits.some(p => p.eans.some(e => e[0] === ean && e[1] === 'berekend'));
-    $('#melding').textContent = hits.length > 1 ? 'Deze barcode hoort bij meer puzzels. Kies de juiste:' : berekend ? 'Gevonden via het doosnummer. Controleer de titel:' : 'Gevonden:';
-    $('#gevonden').replaceChildren(...hits.map(p => keus(p, aantal(p) ? 'Dubbele toevoegen' : 'Toevoegen', async () => {
-      if (await tel(p, 1)) { $('#gevonden').replaceChildren(); $('#melding').textContent = `${p.nl}: nu ${aantal(p)}× in bezit. Scan de volgende.`; klaar(); if (APP) $('#live').click(); }
-    })), el('button', { textContent: 'Klopt niet, andere puzzel kiezen', onclick: () => koppel(ean) }));
-  } else koppel(ean);
+  if (hits.length > 1) {
+    $('#melding').textContent = 'Deze barcode hoort bij meer puzzels. Kies de juiste:';
+    $('#gevonden').replaceChildren(...hits.map(p => keus(p, 'Deze is het', () => antwoord(p, ean))), klopNiet(ean));
+  } else if (hits.length) antwoord(hits[0], ean); else koppel(ean);
+}
+const klopNiet = ean => el('button', { type: 'button', className: 'tekstknop', textContent: 'Klopt niet, andere puzzel kiezen', onclick: () => koppel(ean) });
+function begin() { $('#melding').textContent = ''; $('#melding').className = ''; $('#gevonden').replaceChildren(); $('#scanform').hidden = false; }
+function volgende() { begin(); if (APP) $('#live').click(); else if (MOBIEL) $('#foto').click(); else klaar(); }
+// Het antwoord op de vraag in de winkel: heb ik deze al?
+function antwoord(p, ean) {
+  const n = aantal(p), ook = andereUitgaven(p), bezit = heb(p), al = bezit || ook.length > 0;
+  const kop = bezit ? 'Deze heb je al' : !al ? 'Nog niet in je kast' : p.delen.length ? 'Deels heb je hem al' : 'Deze plaat heb je al';
+  const uitleg = n > 1 ? `Je hebt er ${n}.` : n && ook.length ? `Ook in ${ook.length === 1 ? 'een andere uitgave' : ook.length + ' andere uitgaven'}.` : n ? 'Je hebt er 1.'
+    : bezit ? 'Via een combidoos.' : !al ? 'Ook niet in een andere uitgave.' : p.delen.length ? 'Een plaat uit deze doos staat al in je kast.' : 'In een andere uitgave.';
+  const berekend = !codes[ean] && p.eans.some(e => e[0] === ean && e[1] === 'berekend');
+  const erbij = el('button', { type: 'button', className: al ? '' : 'hoofd', textContent: al ? 'Toch toevoegen' : 'Zet in mijn kast', onclick: async () => {
+    if (!await tel(p, 1)) return;
+    begin(); $('#melding').textContent = `${p.naam}: nu ${aantal(p)}× in je kast. Scan de volgende.`; klaar(); if (APP) $('#live').click();
+  } });
+  const door = el('button', { type: 'button', className: al ? 'hoofd' : '', textContent: 'Volgende scannen', onclick: volgende });
+  // Op de pc blijft het veld staan, zodat een USB-scanner meteen door kan.
+  $('#scanform').hidden = MOBIEL;
+  $('#melding').className = 'sr'; $('#melding').textContent = `${kop}: ${p.nl}. ${uitleg}`;
+  const foto = p.img ? el('img', { alt: '', referrerPolicy: 'no-referrer' }) : null;
+  if (foto) { foto.onerror = () => { if (p.reserve && foto.src !== p.reserve) foto.src = p.reserve; else foto.remove(); }; foto.src = p.img; }
+  $('#gevonden').replaceChildren(el('div', { className: 'antwoord' },
+    el('div', { className: 'uitslag' + (al ? ' heb' : '') }, stukje(al, 56, '#fff'), el('div', {}, el('p', { className: 'groots', textContent: kop }), el('p', { textContent: uitleg }))),
+    el('div', { className: 'wat' }, foto, el('div', {}, el('strong', { textContent: p.naam }), el('span', { className: 'zacht', textContent: [kort(p), p.uitgave].filter(Boolean).join(' · ') }))),
+    berekend ? el('p', { style: 'margin:0', textContent: 'Gevonden via het doosnummer. Controleer de titel.' }) : null,
+    zelfdePlaat(p),
+    el('div', { className: 'knoppen' }, ...(al ? [door, erbij] : [erbij, door]), klopNiet(ean), MOBIEL ? el('button', { type: 'button', className: 'tekstknop', textContent: 'Sluiten', onclick: () => $('#scanvenster').close() }) : null)));
+  if (MOBIEL) { $('#scanvenster').scrollTop = 0; (al ? door : erbij).focus({ preventScroll: true }); }
 }
 function koppel(ean) {
+  begin();
   $('#melding').textContent = `Barcode ${ean} is nog niet bekend. Zoek de puzzel één keer op, daarna wordt hij herkend.`;
   const veld = el('input', { type: 'search', placeholder: 'Titel of doosnummer' }), uit = el('div');
   veld.setAttribute('aria-label', 'Puzzel zoeken om te koppelen');
@@ -286,10 +530,13 @@ const MOBIEL = APP || matchMedia('(pointer: coarse)').matches;
 if (APP) { $('#fotoknop').hidden = true; $('#live').hidden = false; $('#live').setAttribute('autofocus', ''); $('#live').className = 'hoofd'; $('#live').parentElement.prepend($('#live')); $('#scanform .hoofd:not(#live)').className = ''; }
 else if (MOBIEL) { $('#fotoknop').setAttribute('autofocus', ''); $('#fotoknop').textContent = 'Foto van barcode maken'; $('#fotoknop').className = 'hoofd'; $('#fotoknop').parentElement.prepend($('#fotoknop')); $('#scanform .hoofd:not(#fotoknop)').className = ''; }
 const klaar = () => { if (!MOBIEL) $('#code').focus(); };
-$('#scan').onclick = () => { $('#melding').textContent = ''; $('#gevonden').replaceChildren(); $('#scanvenster').showModal(); if (APP) $('#live').click(); else if (MOBIEL) $('#foto').click(); else klaar(); };
+$('#scan').onclick = () => { begin(); $('#scanvenster').showModal(); if (APP) $('#live').click(); else if (MOBIEL) $('#foto').click(); else klaar(); };
 $('#vorige').onclick = () => vergroot(grootNu[0], grootNu[1] - 1);
 $('#volgende').onclick = () => vergroot(grootNu[0], grootNu[1] + 1);
 $('#inzoom').onclick = $('#grootfoto').onclick = () => $('#groot .beeld').classList.toggle('in');
+$('#menuknop').onclick = () => $('#menu').showModal();
+$('#menu').addEventListener('click', e => { if (e.target.closest('button,a') || e.target === $('#menu')) $('#menu').close(); }, true);
+$('#detail').onclick = e => { if (e.target === $('#detail')) $('#detail').close(); };
 $('#groot').onclick = e => { if (e.target === $('#groot')) $('#groot').close(); };
 if (!APP && /Android/.test(navigator.userAgent)) fetch('/puzzelkast.apk', { method: 'HEAD' }).then(r => { $('#apk').hidden = !r.ok; }).catch(() => {});
 const telefoonStand = () => fetch('/api/telefoon').then(r => r.ok ? r.json() : null).catch(() => null);
@@ -331,7 +578,7 @@ $('#scanvenster').onclose = stopCamera;
 $('#fotoknop').onclick = () => $('#foto').click();
 $('#foto').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  $('#melding').textContent = 'Barcode zoeken…';
+  begin(); $('#melding').textContent = 'Barcode zoeken…';
   let c = null; try { c = await Scanner.foto(f); } catch { /* onleesbaar bestand */ }
   if (c) toonCode(c); else $('#melding').textContent = 'Geen barcode gevonden. Maak een scherpe foto van dichtbij, met de barcode recht in beeld.';
 };
@@ -358,7 +605,7 @@ $('#nieuwform').onsubmit = async e => {
 document.querySelectorAll('[data-sluit]').forEach(b => b.onclick = () => b.closest('dialog').close());
 $('#export').onclick = () => { location.href = '/api/export.csv'; };
 $('#meer').onclick = () => { max += 120; teken(); };
-for (const id of ['zoek', 'stuks', 'sorteer']) $('#' + id).oninput = () => { max = 60; teken(); };
+for (const id of ['zoek', 'sorteer']) $('#' + id).oninput = () => { max = 60; teken(); };
 let vorigeStand = '';
 const ververs = async () => {
   const t = await (await fetch('/api/stand')).text();
@@ -377,11 +624,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ca
       const t = sleutel(n, '').titel;
       if (t) werkVan[t] = t in werkVan && werkVan[t] !== p.werk ? null : p.werk;
     }
-    const telling = {}; catalogus.forEach(p => { if (p.stuks) telling[p.stuks] = (telling[p.stuks] || 0) + 1; });
-    const getal = s => (/combi/.test(s) ? 1e6 : 0) + parseInt(s);
-    $('#stuks').append(...Object.keys(telling).sort((a, b) => getal(a) - getal(b)).map(s => el('option', { value: s, textContent: `${s} (${telling[s]})` })));
+    // Deze foto's zeggen alleen "nog niet gemaakt"; de reservefoto toont de puzzel wel.
+    for (const p of catalogus) if (/nog_niet_gemaakt/.test(p.img)) { p.img = p.reserve || null; p.imgs = null; }
     await ververs();
-  } catch { $('#resultaat').textContent = 'De lijst kon niet worden geladen. Controleer of Puzzelkast nog aan staat en vernieuw de pagina.'; }
+  } catch { $('#leeg').hidden = false; $('#leeg').textContent = 'De lijst kon niet worden geladen. Controleer of Puzzelkast nog aan staat en vernieuw de pagina.'; }
 })();
 </script>
 </body>

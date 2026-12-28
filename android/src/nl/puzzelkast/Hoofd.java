@@ -83,7 +83,7 @@ public final class Hoofd extends Activity {
 
     private WebResourceResponse bestand(String pad) {
         String naam = "/".equals(pad) ? "index.html" : pad.substring(1);
-        String soort = naam.endsWith(".html") ? "text/html" : naam.endsWith(".js") ? "text/javascript" : "application/json";
+        String soort = naam.endsWith(".html") ? "text/html" : naam.endsWith(".js") ? "text/javascript" : naam.endsWith(".woff2") ? "font/woff2" : "application/json";
         try { return new WebResourceResponse(soort, "utf-8", getAssets().open(naam)); }
         catch (IOException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Niet gevonden", null, new ByteArrayInputStream(new byte[0])); }
     }

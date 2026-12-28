@@ -8,15 +8,15 @@ Python zit erbij en er zijn geen beheerdersrechten nodig.
 Daarna start je Puzzelkast met de snelkoppeling op je bureaublad of in het startmenu.
 Bijwerken gaat net zo: je verzameling blijft staan.
 
-Stoppen:                klik in Puzzelkast op "Afsluiten"
+Stoppen:                open in Puzzelkast het menu rechtsboven en klik op "Afsluiten"
 Verwijderen:            Windows-instellingen, Apps, Puzzelkast. Je verzameling blijft bewaard.
 
 TELEFOON (zelfde wifi als de pc)
-1. Klik in Puzzelkast op "Telefoon koppelen" en dan op "Telefoon toestaan".
+1. Open in Puzzelkast het menu rechtsboven, klik op "Telefoon koppelen" en dan op "Telefoon toestaan".
    Vraagt Windows om toestemming, sta dan alleen prive-netwerken toe.
 2. Open op je telefoon het adres in de browser, vul de code in en tik op "Android-app installeren"
    (Android 10 of nieuwer).
-3. Open de app, tik op "Bijwerken met pc" en vul hetzelfde adres en dezelfde code in.
+3. Open de app, tik op "Meer" en "Bijwerken met pc" en vul hetzelfde adres en dezelfde code in.
 De app werkt daarna ook zonder pc. Hij wisselt vanzelf uit als Puzzelkast op de pc aan staat en je thuis bent.
 Verandert het adres van je pc, vul dan het nieuwe adres in bij "Bijwerken met pc".
 Verwijder je de app, dan verdwijnt de verzameling op je telefoon. Werk dus eerst bij met de pc.

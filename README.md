@@ -15,7 +15,7 @@ Meldt Windows dat het de pc heeft beschermd, kies dan **Meer informatie** en **T
 ## Installeren op Android 10 of nieuwer
 
 Download [puzzelkast.apk](https://github.com/JanesvO/puzzelkast/releases/latest/download/puzzelkast.apk) op je telefoon en open het bestand. De app werkt los van de pc.
-Wil je uitwisselen met de pc, klik daar dan op **Telefoon koppelen** en gebruik in de app **Bijwerken met pc**.
+Wil je uitwisselen met de pc, open daar dan het menu rechtsboven, klik op **Telefoon koppelen** en gebruik in de app **Bijwerken met pc**.
 
 Alles blijft op je eigen apparaten, er is geen account of cloud. Voor de foto's is internet nodig.
 

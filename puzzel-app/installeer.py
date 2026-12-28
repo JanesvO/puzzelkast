@@ -155,7 +155,7 @@ def verwijder():
     except FileNotFoundError:
         pass
     # Alleen de eigen bestanden; staat er iets anders in de map, dan blijft dat staan.
-    for naam in ("server.py", "catalogus.json", "puzzelkast.apk", "puzzelkast.ico", "installeer.py", "web/index.html", "web/scanner.js"):
+    for naam in ("server.py", "catalogus.json", "puzzelkast.apk", "puzzelkast.ico", "installeer.py", "web/index.html", "web/scanner.js", "web/kop.woff2", "web/kop-licentie.txt"):
         (HIER / naam).unlink(missing_ok=True)
     try:
         (HIER / "web").rmdir()

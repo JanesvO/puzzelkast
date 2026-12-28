@@ -96,7 +96,7 @@
     const knop = document.querySelector('#telefoon'), venster = document.querySelector('#telefoonvenster');
     knop.textContent = 'Bijwerken met pc'; knop.hidden = false;
     document.querySelector('#telefoontitel').textContent = 'Bijwerken met je pc';
-    document.querySelector('#telefoontekst').innerHTML = `<p>Start op de pc "Start met telefoon" en klik daar op Telefoon koppelen. Zet je telefoon op dezelfde wifi.</p>
+    document.querySelector('#telefoontekst').innerHTML = `<p>Open Puzzelkast op de pc en klik daar in het menu op Telefoon koppelen. Zet je telefoon op dezelfde wifi.</p>
       <form id="pcform"><label>Adres van de pc <input id="pcadres" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="192.168.1.20:8791"></label>
       <label>Code (alleen de eerste keer) <input id="pccode" inputmode="numeric" maxlength="6" autocomplete="off"></label>
       <button class="hoofd">Nu bijwerken</button></form><p id="pcmelding" role="status"></p><p id="pclaatst" class="leeg"></p>`;
