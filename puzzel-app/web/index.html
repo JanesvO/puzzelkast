@@ -91,7 +91,7 @@
   #scanform .rij button { padding:0 14px; }
   .zacht { color:var(--zacht); }
 
-  #nieuwbalk { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:20px; padding:8px 8px 8px 16px; border:1px solid var(--rand); border-radius:12px; background:var(--vlak); }
+  .meldbalk { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:20px; padding:8px 8px 8px 16px; border:1px solid var(--rand); border-radius:12px; background:var(--vlak); }
   .nieuwe { display:flex; gap:14px; border-top:1px solid var(--lijn); padding:14px 0; }
   .nieuwe img { flex:none; width:96px; height:96px; object-fit:contain; border-radius:8px; background:#fff; }
   .nieuwe > div { flex:1; min-width:0; }
@@ -205,7 +205,8 @@
     <p id="resultaat" role="status"></p>
     <select id="sorteer" aria-label="Sorteren"><option value="nieuw">Nieuwste eerst</option><option value="oud">Oudste eerst</option><option value="titel">Op titel</option></select>
   </div>
-  <div id="nieuwbalk" role="status" hidden><span></span><button type="button">Bekijken</button></div>
+  <div id="versiebalk" class="meldbalk" role="status" hidden><span></span><button type="button" class="hoofd">Bijwerken</button></div>
+  <div id="nieuwbalk" class="meldbalk" role="status" hidden><span></span><button type="button">Bekijken</button></div>
   <p id="leeg" hidden></p>
   <div id="lijst"></div>
   <button id="meer" hidden>Meer laten zien</button>
@@ -219,6 +220,7 @@
   <button type="button" id="export">Exporteren naar Excel</button>
   <button type="button" id="afsluiten" hidden>Afsluiten</button>
   <button type="button" data-sluit>Menu sluiten</button>
+  <p id="versie" class="zacht" style="margin:0"></p>
 </dialog>
 
 <dialog id="scanvenster" aria-labelledby="scantitel">
@@ -486,6 +488,24 @@ function teken() {
 }
 
 // Nieuwe puzzels: GitHub zoekt één keer per maand, hier kies je wat er in de lijst komt.
+// Nieuwe versie van de app: melden, en met één knop bijwerken. Alleen op de pc zelf of in de Android-app.
+const VERSIE = '1.5', PAKKET = 'https://github.com/JanesvO/puzzelkast/releases/latest';
+const VERSIELIJST = 'https://raw.githubusercontent.com/JanesvO/puzzelkast/main/versie.json';
+let versieNieuw = null, versieGezocht = 0, versieBezig = false;
+$('#versie').textContent = 'Versie ' + VERSIE;
+const nieuwer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+function versieTekst(t, knop) {
+  versieBezig = !knop; $('#versiebalk').hidden = false; $('#versiebalk span').textContent = t;
+  $('#versiebalk button').hidden = !knop; if (knop) $('#versiebalk button').textContent = knop;
+}
+async function zoekVersie() {
+  if (versieBezig || Date.now() - versieGezocht < 6 * 3600e3) return;
+  if (!APP && !await telefoonStand()) return; // een telefoon in de browser werkt de pc niet bij
+  const v = await (await fetch(VERSIELIJST, { cache: 'no-cache', referrerPolicy: 'no-referrer', credentials: 'omit' })).json();
+  versieGezocht = Date.now();
+  if (!/^\d{1,4}(\.\d{1,4}){1,2}$/.test(v.versie) || !nieuwer(v.versie, VERSIE)) return;
+  versieNieuw = v; versieTekst(`Versie ${v.versie} van Puzzelkast is beschikbaar.`, 'Bijwerken');
+}
 const NIEUW = 'https://raw.githubusercontent.com/JanesvO/puzzelkast/main/nieuw.json';
 let toonOvergeslagen = false;
 async function haalNieuw() {
@@ -524,6 +544,29 @@ function tekenNieuw() {
   $('#toonoverslaan').hidden = !weg.length || toonOvergeslagen; $('#toonoverslaan').textContent = `Overgeslagen tonen (${weg.length})`;
 }
 $('#toonoverslaan').onclick = () => { toonOvergeslagen = true; tekenNieuw(); };
+const NOGOUD = 'Bijwerken is niet gelukt. Je hebt nog de vorige versie en je verzameling is ongewijzigd.';
+async function werkBij() {
+  if (versieBezig || !versieNieuw) return;
+  const mis = t => versieTekst(t, 'Opnieuw proberen');
+  if (APP) { versieTekst('De nieuwe versie wordt gedownload…'); window.PuzzelApp.installeer(versieNieuw.versie, String(versieNieuw.apk)); return; }
+  const oud = await telefoonStand();
+  if (!oud) return mis('Puzzelkast reageert niet. Start het opnieuw.');
+  if (!oud.programma) { window.open(PAKKET, '_blank', 'noreferrer'); return; } // losse map: zelf downloaden
+  versieTekst('De nieuwe versie wordt gedownload en geïnstalleerd. Dit duurt ongeveer een minuut…');
+  try { const r = await fetch('/api/versie', { method: 'POST', headers: { 'X-Puzzelkast': '1' } }); if (!r.ok) return mis((await r.json()).fout); }
+  catch { return mis('Bijwerken is niet gelukt. Probeer het later opnieuw.'); }
+  for (let i = 0; i < 120; i++) {
+    await new Promise(r => setTimeout(r, 1000));
+    const nu = await telefoonStand();
+    if (!nu || nu.proces === oud.proces) continue;
+    if (nu.versie !== oud.versie) return location.reload();
+    return mis(NOGOUD);
+  }
+  mis(await telefoonStand() ? NOGOUD : 'Bijwerken is niet gelukt. Start Puzzelkast opnieuw met de snelkoppeling.');
+}
+// Antwoord van de Android-app
+window.PuzzelVersie = (soort, tekst) => soort === 'bezig' ? versieTekst(tekst) : versieTekst(tekst, 'Bijwerken');
+$('#versiebalk button').onclick = werkBij;
 $('#nieuwbalk button').onclick = $('#nieuwe').onclick = () => { toonOvergeslagen = false; $('#nieuwpuzzels').showModal(); tekenNieuw(); haalNieuw().catch(() => {}); };
 
 // Scannen
@@ -712,7 +755,7 @@ const ververs = async () => {
 };
 // Zo zie je op de pc vanzelf wat je telefoon heeft bijgewerkt.
 if (!APP) setInterval(() => { if (!document.hidden && catalogus.length && !document.querySelector('dialog[open]')) ververs().catch(() => {}); }, 10000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && catalogus.length) ververs().catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && catalogus.length) { ververs().catch(() => {}); zoekVersie().catch(() => {}); } });
 
 (async () => {
   try {
@@ -724,7 +767,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ca
     }
     // Deze foto's zeggen alleen "nog niet gemaakt"; de reservefoto toont de puzzel wel.
     for (const p of catalogus) if (/nog_niet_gemaakt/.test(p.img)) { p.img = p.reserve || null; p.imgs = null; }
-    await ververs(); haalNieuw().catch(() => {});
+    await ververs(); haalNieuw().catch(() => {}); zoekVersie().catch(() => {});
   } catch { $('#leeg').hidden = false; $('#leeg').textContent = 'De lijst kon niet worden geladen. Controleer of Puzzelkast nog aan staat en vernieuw de pagina.'; }
 })();
 </script>

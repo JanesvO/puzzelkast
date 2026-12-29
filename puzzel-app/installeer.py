@@ -1,8 +1,10 @@
 """Zet Puzzelkast neer voor de huidige gebruiker, met snelkoppelingen. Beheerdersrechten zijn niet nodig.
 
 Wordt gestart door Installeren.bat, met de meegeleverde Python. Met --verwijder haalt hij alles weer weg.
+De knop Bijwerken in de app start hem met --bijwerken.
 """
 import ctypes
+import json
 import os
 import shutil
 import socket
@@ -16,7 +18,7 @@ from ctypes import wintypes
 from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
-VERSIE = "1.4"
+VERSIE = "1.5"
 
 
 def optie(naam, standaard):
@@ -142,6 +144,38 @@ def installeer():
               "De map met de installatie mag je weggooien.")
 
 
+def zet_neer(bron):
+    """Een bestand kan na het afsluiten nog heel even in gebruik zijn, bijvoorbeeld door een virusscanner."""
+    for poging in range(8):
+        try:
+            return shutil.copytree(bron, DOEL, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.db", "telefoon-*.txt", "backup", "__pycache__"))
+        except (OSError, shutil.Error):
+            if poging == 7:
+                raise
+            time.sleep(1)
+
+
+def werk_bij():
+    """Zet deze versie over de bestaande heen. Lukt dat niet, dan komt de oude terug. De verzameling staat in een andere map."""
+    if not (DOEL / "server.py").exists():
+        raise OSError("Puzzelkast is hier niet geïnstalleerd.")
+    oud = HIER.parent.parent / "oud"
+    shutil.copytree(DOEL, oud, ignore=shutil.ignore_patterns("__pycache__"))
+    sluit_app()
+    try:
+        zet_neer(HIER)
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, SLEUTEL, 0, winreg.KEY_SET_VALUE) as k:
+                winreg.SetValueEx(k, "DisplayVersion", 0, winreg.REG_SZ, VERSIE)
+        except FileNotFoundError:
+            pass
+    except (OSError, shutil.Error):
+        zet_neer(oud)
+        raise
+    finally:
+        subprocess.Popen([str(DOEL / "python" / "pythonw.exe"), str(DOEL / "server.py"), *json.loads(optie("--start", '["--programma"]')), "--herstart"], cwd=DOEL)
+
+
 def verwijder():
     if not STIL and not vraag(f"Puzzelkast van deze pc verwijderen?\n\nJe verzameling blijft bewaard in:\n{DATA}", 0x124):
         return
@@ -169,7 +203,7 @@ def verwijder():
 
 if __name__ == "__main__":
     try:
-        verwijder() if "--verwijder" in sys.argv else installeer()
+        verwijder() if "--verwijder" in sys.argv else werk_bij() if "--bijwerken" in sys.argv else installeer()
     except (OSError, shutil.Error) as e:
         if sys.stdout:
             print("Niet gelukt:", e)

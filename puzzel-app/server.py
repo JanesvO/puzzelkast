@@ -13,6 +13,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -22,11 +23,13 @@ import time
 import urllib.request
 import uuid
 import webbrowser
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 MAP = Path(__file__).resolve().parent
+VERSIE = "1.5"
 
 
 def optie(naam, standaard):
@@ -45,10 +48,57 @@ MISLUKT = []  # tijdstippen van foute codes
 CATALOGUS = json.loads((MAP / "catalogus.json").read_text(encoding="utf-8"))
 CATALOGUS_IDS = {p["id"] for p in CATALOGUS["puzzels"]}
 SLOT = threading.Lock()
+BIJWERKEN = threading.Lock()
+NIEUWE_VERSIE = DB.with_name("bijwerken")  # tijdelijke map voor een nieuwe versie van het programma
+GITHUB = "https://github.com/JanesvO/puzzelkast/releases/download/v{}/Puzzelkast.zip"
+VERSIELIJST = "https://raw.githubusercontent.com/JanesvO/puzzelkast/main/versie.json"
 
 
 class Fout(Exception):
     pass
+
+
+def nummer(versie):
+    if not re.fullmatch(r"\d{1,4}(\.\d{1,4}){1,2}", str(versie)):
+        raise Fout("De gegevens van de nieuwe versie kloppen niet.")
+    return tuple(int(x) for x in versie.split("."))
+
+
+def haal(adres, grens):
+    with urllib.request.urlopen(urllib.request.Request(adres, headers={"User-Agent": "puzzelkast"}), timeout=20) as r:
+        inhoud = r.read(grens + 1)
+    if len(inhoud) > grens:
+        raise Fout("De download is groter dan verwacht.")
+    return inhoud
+
+
+def werk_bij():
+    """Haalt de nieuwste versie op, controleert die en laat de meegeleverde installer hem over deze versie heen zetten."""
+    try:
+        v = json.loads(haal(optie("--versielijst", VERSIELIJST), 10000))
+        versie, controle = v["versie"], v["zip"]
+        if nummer(versie) <= nummer(VERSIE):
+            raise Fout("Je hebt de nieuwste versie al.")
+        inhoud = haal(optie("--zipbron", GITHUB).format(versie), 80_000_000)
+        if hashlib.sha256(inhoud).hexdigest() != controle:
+            raise Fout("De download is niet goed aangekomen. Probeer het later opnieuw.")
+        shutil.rmtree(NIEUWE_VERSIE, ignore_errors=True)
+        with zipfile.ZipFile(io.BytesIO(inhoud)) as z:
+            z.extractall(NIEUWE_VERSIE / "nieuw")
+        programma = NIEUWE_VERSIE / "nieuw" / "programma"
+        start = [a for a in sys.argv[1:] if a not in ("--herstart", "--geen-browser")]
+        subprocess.Popen([str(programma / "python" / "pythonw.exe"), str(programma / "installeer.py"), "--bijwerken", "--stil", "--doel", str(MAP),
+                          "--poort", str(POORT), "--naam", optie("--naam", "Puzzelkast"), "--start", json.dumps(start)], cwd=programma)
+    except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile) as e:
+        raise Fout("Bijwerken lukt nu niet. Controleer je internet en probeer het later opnieuw.") from e
+
+
+def ruim_op():
+    if BIJWERKEN.acquire(blocking=False):
+        try:
+            shutil.rmtree(NIEUWE_VERSIE, ignore_errors=True)
+        finally:
+            BIJWERKEN.release()
 
 
 def telefooncode():
@@ -313,7 +363,7 @@ class Verzoek(BaseHTTPRequestHandler):
         if u.path == "/api/telefoon":
             if self.client_address[0] != "127.0.0.1":
                 return self.json(403, dict(fout="Alleen op de pc"))
-            return self.json(200, dict(aan=bool(CODE), adres=f"http://{eigen_ip()}:{POORT}" if CODE else None, code=CODE, apk=APK.exists(), programma=PROGRAMMA))
+            return self.json(200, dict(aan=bool(CODE), adres=f"http://{eigen_ip()}:{POORT}" if CODE else None, code=CODE, apk=APK.exists(), programma=PROGRAMMA, versie=VERSIE, proces=os.getpid()))
         if u.path == "/":
             return self.stuur(200, "text/html; charset=utf-8", (MAP / "web" / "index.html").read_bytes())
         if u.path == "/scanner.js":
@@ -352,6 +402,16 @@ class Verzoek(BaseHTTPRequestHandler):
         if self.path in ("/api/telefoon", "/api/afsluiten") and PROGRAMMA and self.client_address[0] == "127.0.0.1":
             self.json(200, dict(ok=True))
             return threading.Timer(0.3, stop, (self.path == "/api/telefoon",)).start()
+        if self.path == "/api/versie" and PROGRAMMA and self.client_address[0] == "127.0.0.1":
+            if not BIJWERKEN.acquire(blocking=False):
+                return self.json(409, dict(fout="Het bijwerken is al bezig."))
+            try:
+                werk_bij()
+                threading.Timer(60, BIJWERKEN.release).start()  # tot die tijd sluit de installer deze versie af
+                return self.json(200, dict(ok=True))
+            except Fout as e:
+                BIJWERKEN.release()
+                return self.json(400, dict(fout=str(e)))
         if self.path not in ("/api/aantal", "/api/koppel", "/api/eigen", "/api/nieuw", "/api/bijwerken"):
             return self.json(404, dict(fout="Niet gevonden"))
         try:
@@ -450,6 +510,8 @@ if __name__ == "__main__":
     print("Laat dit venster open. Sluiten = app stoppen.", flush=True)
     if "--geen-browser" not in sys.argv and "--herstart" not in sys.argv:
         webbrowser.open(f"http://localhost:{POORT}")
+    if PROGRAMMA:
+        threading.Timer(15, ruim_op).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

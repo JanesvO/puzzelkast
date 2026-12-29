@@ -34,9 +34,11 @@ public final class Hoofd extends Activity {
     private WebView web;
     private PermissionRequest camera;
     private String csv;
+    static Hoofd actief;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        actief = this;
         requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -98,7 +100,7 @@ public final class Hoofd extends Activity {
         super.onPause();
     }
 
-    @Override protected void onDestroy() { netwerk.shutdown(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (actief == this) actief = null; netwerk.shutdown(); web.destroy(); super.onDestroy(); }
 
     @Override protected void onActivityResult(int code, int uitslag, Intent d) {
         if (code != EXPORT || uitslag != RESULT_OK || d == null || d.getData() == null || csv == null) return;
@@ -107,6 +109,10 @@ public final class Hoofd extends Activity {
             meld("Bestand opgeslagen.");
         } catch (IOException | RuntimeException e) { meld("Opslaan is mislukt."); }
         csv = null;
+    }
+
+    void versie(String soort, String tekst) {
+        runOnUiThread(() -> { if (!isDestroyed()) web.evaluateJavascript("PuzzelVersie(" + JSONObject.quote(soort) + "," + JSONObject.quote(tekst) + ")", null); });
     }
 
     private void meld(String t) { Toast.makeText(this, t, Toast.LENGTH_LONG).show(); }
@@ -135,6 +141,23 @@ public final class Hoofd extends Activity {
                 Sync.Antwoord a = Sync.verstuur(soort, adres, bewijs, inhoud);
                 String js = "PuzzelAntwoord(" + JSONObject.quote(nr) + "," + a.status + "," + JSONObject.quote(a.tekst) + ")";
                 runOnUiThread(() -> { if (!isDestroyed()) web.evaluateJavascript(js, null); });
+            });
+        }
+
+        /** Haalt de nieuwe versie op en geeft die aan Android, dat zelf om bevestiging vraagt en de handtekening controleert. */
+        @JavascriptInterface public void installeer(String versie, String controle) {
+            if (!getPackageManager().canRequestPackageInstalls()) {
+                versie("wacht", "Sta eerst toe dat Puzzelkast apps mag installeren. Ga daarna terug en tik nog een keer op Bijwerken.");
+                try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); }
+                catch (RuntimeException e) { versie("fout", "Installeren is op deze telefoon niet toegestaan."); }
+                return;
+            }
+            netwerk.execute(() -> {
+                try {
+                    byte[] apk = Pakket.haal(Pakket.adres(versie), controle);
+                    versie("bezig", "Bevestig het installeren in het venster van Android. Open Puzzelkast daarna opnieuw.");
+                    Installatie.start(Hoofd.this, apk);
+                } catch (IOException | RuntimeException e) { versie("fout", "Bijwerken lukt nu niet. Controleer je internet en probeer het later opnieuw."); }
             });
         }
 

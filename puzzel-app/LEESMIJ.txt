@@ -6,7 +6,11 @@ INSTALLEREN OP DE PC (Windows 10 of 11, 64-bits)
    Meldt Windows dat het de pc heeft beschermd, kies dan "Meer informatie" en "Toch uitvoeren".
 Python zit erbij en er zijn geen beheerdersrechten nodig.
 Daarna start je Puzzelkast met de snelkoppeling op je bureaublad of in het startmenu.
-Bijwerken gaat net zo: je verzameling blijft staan.
+
+BIJWERKEN
+Is er een nieuwe versie, dan zie je boven de lijst een melding. Klik op "Bijwerken"; je verzameling blijft staan.
+Op je telefoon vraagt Android daarna nog om bevestiging, en de eerste keer om toestemming om apps te installeren.
+Lukt het niet, download de nieuwe versie dan zelf en installeer hem over de oude heen.
 
 Stoppen:                open in Puzzelkast het menu rechtsboven en klik op "Afsluiten"
 Verwijderen:            Windows-instellingen, Apps, Puzzelkast. Je verzameling blijft bewaard.
