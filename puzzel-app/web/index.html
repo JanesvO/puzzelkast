@@ -81,7 +81,11 @@
   .keus { display:flex; gap:12px; align-items:center; border-top:1px solid var(--lijn); padding:12px 0; }
   .keus div { flex:1; min-width:0; }
   .keus small { color:var(--zacht); display:block; font-size:14px; }
-  video { width:100%; max-height:60vh; object-fit:cover; border-radius:12px; background:#000; margin-top:12px; }
+  #camera { margin-top:12px; }
+  .zoeker { position:relative; overflow:hidden; border-radius:12px; background:#000; }
+  video { display:block; width:100%; height:min(50vh,420px); object-fit:cover; }
+  .zoeker::after { content:''; position:absolute; inset:28% 10%; border:3px solid #ffd34d; border-radius:12px; pointer-events:none; }
+  #camera .rij { margin-top:10px; }
   #melding { min-height:1.4em; }
   #gevonden { display:flex; flex-direction:column; gap:10px; }
   #scanform .rij button { padding:0 14px; }
@@ -230,7 +234,11 @@
     </div>
     <input type="file" id="foto" accept="image/*" capture="environment" hidden>
   </form>
-  <video id="video" playsinline muted hidden></video>
+  <div id="camera" hidden>
+    <div class="zoeker"><video id="video" playsinline muted></video></div>
+    <div class="rij"><button type="button" id="zoomknop">Zoom 2×</button><button type="button" id="lamp" aria-pressed="false" hidden>Lampje aan</button></div>
+    <p class="zacht" style="margin:8px 0 0">Houd de doos op 15 tot 20 cm, met de barcode in het kader. Niet scherp? Tik op het beeld.</p>
+  </div>
   <p id="melding" role="status"></p>
   <div id="gevonden"></div>
 </dialog>
@@ -519,8 +527,31 @@ $('#toonoverslaan').onclick = () => { toonOvergeslagen = true; tekenNieuw(); };
 $('#nieuwbalk button').onclick = $('#nieuwe').onclick = () => { toonOvergeslagen = false; $('#nieuwpuzzels').showModal(); tekenNieuw(); haalNieuw().catch(() => {}); };
 
 // Scannen
-let stroom = null, lus = 0;
-function stopCamera() { clearTimeout(lus); stroom?.getTracks().forEach(t => t.stop()); stroom = null; $('#video').hidden = true; }
+let stroom = null, lus = 0, zoom = 2, lampAan = false;
+function stopCamera() { clearTimeout(lus); stroom?.getTracks().forEach(t => t.stop()); stroom = null; $('#camera').hidden = true; }
+const spoor = () => stroom?.getVideoTracks()[0];
+const kan = () => { try { return spoor()?.getCapabilities?.() || {}; } catch { return {}; } };
+const stel = async wat => { try { await spoor().applyConstraints({ advanced: [wat] }); return true; } catch { return false; } };
+// Inzoomen laat je de doos verder weg houden, waar de camera wel kan scherpstellen. Kan de camera het niet zelf, dan snijden we uit.
+let uitsnede = 1;
+async function zetZoom(z) {
+  zoom = z; const k = kan().zoom;
+  const echt = k?.max > 1 && await stel({ zoom: Math.max(k.min, Math.min(k.max, z)) }) ? Math.min(k.max, z) : 1;
+  uitsnede = z / echt; $('#video').style.transform = uitsnede > 1 ? `scale(${uitsnede})` : '';
+  $('#zoomknop').textContent = `Zoom ${z}×`;
+}
+async function scherpstellen() {
+  const m = kan().focusMode || [];
+  if (m.includes('single-shot')) { await stel({ focusMode: 'single-shot' }); await new Promise(r => setTimeout(r, 1200)); }
+  if (stroom && m.includes('continuous')) await stel({ focusMode: 'continuous' });
+}
+async function zetLamp(aan) {
+  if (!await stel({ torch: aan })) return;
+  lampAan = aan; $('#lamp').textContent = aan ? 'Lampje uit' : 'Lampje aan'; $('#lamp').setAttribute('aria-pressed', aan);
+}
+$('#zoomknop').onclick = () => zetZoom(zoom === 1 ? 2 : zoom === 2 ? 3 : 1);
+$('#lamp').onclick = () => zetLamp(!lampAan);
+$('#video').onclick = scherpstellen;
 function zoekCode(ean) {
   if (codes[ean]) return puzzels.filter(p => p.id === codes[ean]);
   return puzzels.filter(p => p.eans.some(e => e[0] === ean)).sort((a, b) => b.delen.length - a.delen.length);
@@ -646,10 +677,18 @@ if (!APP && window.isSecureContext && navigator.mediaDevices?.enumerateDevices)
 $('#live').onclick = async () => {
   try {
     stopCamera();
-    stroom = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 } } });
+    stroom = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
     if (!$('#scanvenster').open) return stopCamera();
-    const v = $('#video'); v.srcObject = stroom; v.hidden = false; await v.play();
-    const kijk = () => { if (!stroom) return; const c = Scanner.video(v); if (c) { stopCamera(); toonCode(c); } else lus = setTimeout(kijk, 150); };
+    const v = $('#video'), dit = stroom, lees = Scanner.volger();
+    v.srcObject = stroom; $('#camera').hidden = false; await v.play();
+    const k = kan(); $('#lamp').hidden = !k.torch; lampAan = false; $('#lamp').textContent = 'Lampje aan'; $('#lamp').setAttribute('aria-pressed', false);
+    if (k.focusMode?.includes('continuous')) await stel({ focusMode: 'continuous' });
+    await zetZoom(zoom);
+    const kijk = async () => {
+      let c = null; try { c = await lees(v, uitsnede); } catch { /* volgende beeld */ }
+      if (stroom !== dit) return; // intussen gesloten of opnieuw geopend
+      if (c) { stopCamera(); toonCode(c); } else lus = setTimeout(kijk, 40);
+    };
     kijk();
   } catch { stopCamera(); $('#melding').textContent = 'De camera kon niet worden geopend.'; }
 };
